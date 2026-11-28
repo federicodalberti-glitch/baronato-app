@@ -7,6 +7,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
+  const VERSION = "6";
   const AUTH_KEY = "baronato-auth", QUEUE_KEY = "baronato-coda";
 
   async function call(action, payload, opts) {
@@ -95,5 +96,5 @@
     return out;
   }
 
-  window.Baronato = { CFG, call, auth, queue, parseReceipt, LS };
+  window.Baronato = { VERSION, CFG, call, auth, queue, parseReceipt, LS };
 })();

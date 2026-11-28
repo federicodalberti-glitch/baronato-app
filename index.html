@@ -573,7 +573,7 @@ async function exportCsv(){
 }
 
 /* ---------- navigazione ---------- */
-function showTab(t){ $("view-login").hidden=t!=="login"; $("view-form").hidden=t!=="form"; $("view-arch").hidden=t!=="arch"; $("bar").hidden=t!=="form"; document.querySelector("nav.tabs").hidden=t==="login"; if(t==="arch") loadArchive();
+function showTab(t){ $("view-login").hidden=t!=="login"; $("view-login").style.display=t==="login"?"":"none"; $("view-form").hidden=t!=="form"; $("view-arch").hidden=t!=="arch"; $("bar").hidden=t!=="form"; document.querySelector("nav.tabs").hidden=t==="login"; if(t==="arch") loadArchive();
   $("tab-form").setAttribute("aria-selected",String(t==="form")); $("tab-arch").setAttribute("aria-selected",String(t==="arch")); if(t==="arch") renderArchive(); }
 $("tab-form").onclick=()=>showTab("form"); $("tab-arch").onclick=()=>showTab("arch");
 $("arch-anno").onchange=renderArchive; $("arch-filtro").onchange=renderArchive; $("btn-csv").onclick=exportCsv;
@@ -618,6 +618,7 @@ let exitArmed=false;
 $("btn-esci").onclick=()=>{ if(!exitArmed){ exitArmed=true; $("btn-esci").textContent="Conferma uscita"; setTimeout(()=>{exitArmed=false;$("btn-esci").textContent="Esci";},4000); return; } B.auth.logout(); location.reload(); };
 window.addEventListener("baronato-logout",()=>{ $("btn-esci").hidden=true; showTab("login"); $("l-err").textContent="Sessione scaduta: accedi di nuovo. La chiusura che stavi compilando resta salvata."; });
 window.addEventListener("baronato-sent",e=>{ toast(e.detail.sent+" chiusure in attesa inviate."); showQueue(); loadArchive(true); });
+{ const v=document.createElement("p"); v.className="hint"; v.id="app-ver"; v.style.cssText="text-align:center;margin:18px 0 110px"; v.textContent="App versione "+B.VERSION; document.body.append(v); }
 if(me) afterLogin(); else showTab("login");
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
