@@ -220,6 +220,12 @@ function sheet_(n) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName
 function ensureSheet_(ss, n, cols) { var s = ss.getSheetByName(n) || ss.insertSheet(n); if (s.getLastRow() === 0) { s.appendRow(cols); s.setFrozenRows(1); } return s; }
 function parse_(v) { try { return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function fmtDate_(v) { if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd'); return String(v); }
+/* Da eseguire a mano dall'editor se qualcuno resta bloccato dopo 5 PIN sbagliati (altrimenti il blocco scade da solo in 15 minuti). */
+function sbloccaAccessi() {
+  var nomi = sheet_('Utenti').getDataRange().getValues().slice(1).map(function (r) { return 'fail_' + String(r[0]).trim().toLowerCase(); });
+  CacheService.getScriptCache().removeAll(nomi);
+  return 'Sbloccati: ' + nomi.length + ' utenti.';
+}
 function randomPin_() { return Math.floor(1000 + Math.random() * 9000); }
 function folder_(name) {
   var props = PropertiesService.getScriptProperties(), id = props.getProperty('folder_' + name);
