@@ -608,10 +608,11 @@ async function loadArchive(force){
 }
 function showQueue(){ const q=B.queue.list(); const o=$("offline"); if(q.length){ o.textContent=q.length===1?"1 chiusura in attesa di invio: parte appena c'è rete.":q.length+" chiusure in attesa di invio: partono appena c'è rete."; o.hidden=false; } else o.hidden=true; }
 function afterLogin(){ me=B.auth.get(); $("who").textContent=me.nome+(me.ruolo==="admin"?" · admin":""); $("btn-esci").hidden=false; $("lnk-admin").hidden=me.ruolo!=="admin"; showTab("form"); loadArchive(true); B.queue.flush().then(r=>{ if(r.sent) toast(r.sent+" chiusure in attesa inviate."); showQueue(); }); }
-$("l-go").onclick=async()=>{ $("l-err").textContent=""; $("l-go").disabled=true;
-  try{ await B.auth.login($("l-nome").value,$("l-pin").value); afterLogin(); }
-  catch(e){ $("l-err").textContent= e.code==="pin_errato"?"Nome o PIN non corretti.": e.code==="troppi_tentativi"?"Troppi tentativi: riprova tra 15 minuti.": e.code==="offline"?"Serve la connessione per il primo accesso.": "Accesso non riuscito ("+e.message+")."; }
-  finally{ $("l-go").disabled=false; } };
+$("l-go").onclick=async()=>{ $("l-err").textContent=""; $("l-go").disabled=true; $("l-go").textContent="Accesso in corso…";
+  try{ await B.auth.login($("l-nome").value,$("l-pin").value); }
+  catch(e){ $("l-err").textContent= e.code==="pin_errato"?"Nome o PIN non corretti.": e.code==="troppi_tentativi"?"Troppi tentativi: riprova tra 15 minuti.": e.code==="credenziali_mancanti"?"Scrivi nome e PIN.": e.code==="offline"?"Serve la connessione per il primo accesso.": e.code==="timeout"?"Il server non risponde: riprova tra un momento.": "Accesso non riuscito ("+e.message+")."; $("l-go").disabled=false; $("l-go").textContent="Entra"; return; }
+  $("l-go").disabled=false; $("l-go").textContent="Entra";
+  try{ afterLogin(); }catch(e){ $("l-err").textContent="Accesso riuscito ma la pagina ha dato un errore: chiudi e riapri l'app ("+e.message+")."; } };
 $("l-pin").addEventListener("keydown",e=>{ if(e.key==="Enter") $("l-go").click(); });
 let exitArmed=false;
 $("btn-esci").onclick=()=>{ if(!exitArmed){ exitArmed=true; $("btn-esci").textContent="Conferma uscita"; setTimeout(()=>{exitArmed=false;$("btn-esci").textContent="Esci";},4000); return; } B.auth.logout(); location.reload(); };

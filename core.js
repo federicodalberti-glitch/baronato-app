@@ -16,8 +16,15 @@
     let res;
     try {
       // text/plain evita la richiesta preliminare CORS, che Apps Script non gestisce
-      res = await fetch(CFG.backendUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), redirect: "follow" });
-    } catch (e) { throw { code: "offline", message: "Nessuna connessione." }; }
+      // tempo massimo: così un server che non risponde non lascia l'app bloccata
+      const ctl = new AbortController(), ms = (opts && opts.timeout) || (action === "login" ? 30000 : 90000);
+      const timer = setTimeout(() => ctl.abort(), ms);
+      try { res = await fetch(CFG.backendUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), redirect: "follow", signal: ctl.signal }); }
+      finally { clearTimeout(timer); }
+    } catch (e) {
+      if (e && e.name === "AbortError") throw { code: "timeout", message: "Il server non risponde." };
+      throw { code: "offline", message: "Nessuna connessione." };
+    }
     let data;
     try { data = await res.json(); } catch (e) { throw { code: "server", message: "Risposta non valida dal server." }; }
     if (!data.ok) {
