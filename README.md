@@ -11,14 +11,13 @@ App web installabile (PWA) per lo staff del Baronato Quattro Bellezze APS.
 1. Su Google Drive crea un Foglio Google vuoto, per esempio "Baronato archivio".
 2. Nel Foglio apri **Estensioni → Apps Script**.
 3. Cancella il codice di esempio e incolla tutto il contenuto di `apps-script/Code.gs`. Salva.
-4. A sinistra, accanto a **Servizi**, premi **+**, scegli **Drive API** e premi **Aggiungi**.
-5. In alto scegli la funzione `setup` e premi **Esegui**. Google chiede le autorizzazioni: accetta (è il tuo script).
+4. In alto scegli la funzione `setup` e premi **Esegui**. Google chiede le autorizzazioni: accetta (è il tuo script).
    Nel Foglio compaiono le schede Utenti, Chiusure, Log, Movimenti, Sessioni. In **Utenti** trovi i PIN generati: cambiali o aggiungi persone (ruolo `staff` o `admin`, attivo `SI`).
-6. Premi **Esegui il deployment → Nuovo deployment**, tipo **App web**.
+5. Premi **Esegui il deployment → Nuovo deployment**, tipo **App web**.
    - Esegui come: **Me**
    - Chi ha accesso: **Chiunque**
    Premi **Esegui il deployment** e copia l'**URL dell'app web** (finisce con `/exec`).
-7. Manda l'URL a chi gestisce il codice: va scritto in `config.js`.
+6. Manda l'URL a chi gestisce il codice: va scritto in `config.js`.
 
 Quando lo script cambia: incolla il nuovo `Code.gs`, poi **Esegui il deployment → Gestisci deployment → modifica (matita) → Versione: Nuova versione → Esegui il deployment**. L'URL resta lo stesso.
 

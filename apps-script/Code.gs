@@ -1,7 +1,7 @@
 /**
  * Backend dell'app Baronato (chiusure serali + fatture).
  * Si installa una volta: Estensioni > Apps Script dal Foglio Google, incolla questo file,
- * attiva il servizio avanzato "Drive API", poi Esegui > setup, poi Implementa come App web
+ * poi Esegui > setup, poi Implementa come App web
  * (Esegui come: me; Chi ha accesso: chiunque).
  *
  * Fogli creati da setup():
@@ -39,6 +39,7 @@ function setup() {
   u.getRange('B:B').setNumberFormat('@');
   folder_('Baronato app - foto scontrini');
   folder_('Baronato app - fatture');
+  DocumentApp.getActiveDocument; UrlFetchApp.getRequest; // fa chiedere subito tutte le autorizzazioni
   return 'Setup completato. Controlla i PIN nel foglio Utenti.';
 }
 
@@ -158,19 +159,26 @@ function getFoto_(id) {
   return { ok: true, dataUrl: 'data:image/jpeg;base64,' + Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 
-/* ---------- lettura scontrino (OCR di Google Drive) ---------- */
+/* ---------- lettura scontrino (OCR di Google Drive) ----------
+   Usa l'API REST di Drive v3 con il token dello script: non serve aggiungere il servizio avanzato "Drive API".
+   Il file immagine viene convertito in Documento Google (che fa l'OCR), letto e poi cestinato. */
 function ocr_(dataUrl) {
   if (!dataUrl) return { ok: false, error: 'immagine_mancante' };
   var parts = String(dataUrl).split(','), mime = (parts[0].match(/data:(.*?);/) || [])[1] || 'image/jpeg';
-  var blob = Utilities.newBlob(Utilities.base64Decode(parts[1]), mime, 'ocr_' + Date.now());
-  var file;
-  try { // Drive API v3
-    file = Drive.Files.create({ name: 'ocr_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.document' }, blob, { ocrLanguage: 'it' });
-  } catch (e) { // Drive API v2
-    file = Drive.Files.insert({ title: 'ocr_tmp_' + Date.now(), mimeType: mime }, blob, { ocr: true, ocrLanguage: 'it' });
-  }
-  var text = DocumentApp.openById(file.id).getBody().getText();
-  try { DriveApp.getFileById(file.id).setTrashed(true); } catch (e3) {}
+  var bytes = Utilities.base64Decode(parts[1]);
+  var boundary = 'baronato' + Date.now();
+  var meta = JSON.stringify({ name: 'ocr_tmp_' + Date.now(), mimeType: 'application/vnd.google-apps.document' });
+  var head = Utilities.newBlob('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta +
+    '\r\n--' + boundary + '\r\nContent-Type: ' + mime + '\r\n\r\n').getBytes();
+  var tail = Utilities.newBlob('\r\n--' + boundary + '--').getBytes();
+  var res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&ocrLanguage=it&fields=id', {
+    method: 'post', contentType: 'multipart/related; boundary=' + boundary, payload: head.concat(bytes, tail),
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true
+  });
+  if (res.getResponseCode() >= 300) return { ok: false, error: 'ocr_drive_' + res.getResponseCode() };
+  var id = JSON.parse(res.getContentText()).id;
+  var text = DocumentApp.openById(id).getBody().getText();
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {}
   return { ok: true, text: text };
 }
 
