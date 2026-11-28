@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2a49c0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Baronato">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Chiusura serale Baronato</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+html{-webkit-text-size-adjust:100%}body{margin:0}:root{padding-top:env(safe-area-inset-top,0px)}
+/* Layout: una colonna da telefono, sezioni in ordine di chiusura cassa, barra totale fissa in basso. */
+:root{
+  --bg:#f3f4f7; --surface:#ffffff; --paper:#fffdf5; --ink:#151922; --muted:#5a6271; --line:#d9dde5;
+  --accent:#2a49c0; --accent-ink:#ffffff; --accent-soft:#e6ebfb;
+  --ok:#1b7647; --ok-soft:#e3f3ea; --warn:#9a5c05; --warn-soft:#fbefd9; --bad:#b0261c; --bad-soft:#fbe5e3;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1116; --surface:#161a21; --paper:#1b1f27; --ink:#e7eaf0; --muted:#9aa2b1; --line:#2a303b;
+  --accent:#86a0ff; --accent-ink:#0e1116; --accent-soft:#1f2741;
+  --ok:#53c48e; --ok-soft:#14291f; --warn:#e3a640; --warn-soft:#2d2312; --bad:#f2766b; --bad-soft:#301917; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#161a21; --paper:#1b1f27; --ink:#e7eaf0; --muted:#9aa2b1; --line:#2a303b;
+  --accent:#86a0ff; --accent-ink:#0e1116; --accent-soft:#1f2741;
+  --ok:#53c48e; --ok-soft:#14291f; --warn:#e3a640; --warn-soft:#2d2312; --bad:#f2766b; --bad-soft:#301917; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 140px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-left,0px)) 0}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.brand h1{font-size:18px;margin:0;letter-spacing:-.01em}
+.brand .who{font-size:12px;color:var(--muted);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav.tabs{display:flex;gap:4px;margin-top:8px}
+nav.tabs button{flex:1;border:0;background:none;font:inherit;font-weight:600;color:var(--muted);padding:9px 4px 10px;border-bottom:3px solid transparent;cursor:pointer}
+nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px;display:grid;gap:10px}
+section.card h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+section.card h2 .sum{font-family:var(--mono);font-size:14px;color:var(--ink);text-transform:none;letter-spacing:0}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input.num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+input.auto{background:var(--accent-soft)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btn{font:inherit;font-weight:600;border-radius:9px;padding:10px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.ghost{border-style:dashed;color:var(--accent);background:none}
+.btn.small{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.icon-btn{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;padding:4px 6px;cursor:pointer}
+.list{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.item .sub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:12.5px;border:0;background:var(--surface);color:var(--muted);padding:6px 9px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.adds{display:flex;flex-wrap:wrap;gap:8px}
+/* scontrino */
+.receipt{background:var(--paper);border:1px dashed var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;font-family:var(--mono);font-size:14px}
+.receipt .line{display:grid;grid-template-columns:minmax(0,1fr) 120px auto;gap:8px;align-items:center}
+.receipt .line input{font-family:var(--mono)}
+.receipt .tot{border-top:1px dashed var(--line);padding-top:8px;display:flex;justify-content:space-between;font-weight:600}
+.receipt .meta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ocr-state{font-family:var(--font);font-size:13px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--ink)}
+.ocr-state.bad{background:var(--bad-soft)} .ocr-state.ok{background:var(--ok-soft)}
+.thumb{max-height:160px;border-radius:8px;border:1px solid var(--line);justify-self:start}
+/* riepilogo */
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px}
+.kv .v{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.kv .strong{font-weight:700}
+.kv hr{grid-column:1/-1;border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+.alerts{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.alerts li{font-size:13.5px;padding:8px 10px;border-radius:8px;border-left:4px solid var(--warn);background:var(--warn-soft)}
+.alerts li.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.alerts li.ok{border-left-color:var(--ok);background:var(--ok-soft)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.bar .tot{flex:1;min-width:0}
+.bar .tot b{font-family:var(--mono);font-size:20px;display:block}
+.bar .tot span{font-size:12px;color:var(--muted)}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)} .chip.warn{background:var(--warn-soft);color:var(--warn)} .chip.bad{background:var(--bad-soft);color:var(--bad)}
+/* archivio */
+.month{margin-top:16px}
+.month h3{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.month h3 small{font-family:var(--mono);font-weight:400;color:var(--muted);font-size:12.5px}
+.night{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-top:6px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
+.night .d{font-weight:600}
+.night .d small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.night .m{font-family:var(--mono);font-size:13px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.night .v{font-family:var(--mono);font-weight:600;text-align:right}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.toolbar select{width:auto}
+.empty{padding:24px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;margin-top:14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw}
+.banner{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13.5px;background:var(--warn-soft);border:1px solid var(--line)}
+@media (max-width:420px){.item{grid-template-columns:minmax(0,1fr) 84px auto}.receipt .line{grid-template-columns:minmax(0,1fr) 100px auto}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.login{max-width:420px;margin:40px auto 0;display:grid;gap:12px}
+.login h2{margin:0;font-size:22px}
+.who-wrap{display:flex;gap:8px;align-items:center;min-width:0}
+.linkbtn{border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 0}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Chiusura serale</h1><div class="who-wrap"><div class="who" id="who">Baronato Quattro Bellezze</div><a class="linkbtn" id="lnk-admin" href="admin.html" hidden>Fatture</a><button class="linkbtn" id="btn-esci" hidden>Esci</button></div></div>
+    <nav class="tabs" role="tablist">
+      <button id="tab-form" role="tab" aria-selected="true">Chiusura</button>
+      <button id="tab-arch" role="tab" aria-selected="false">Archivio</button>
+    </nav>
+  </header>
+
+  <div id="offline" class="banner" hidden></div>
+  <section class="card login" id="view-login" hidden>
+    <h2>Accedi</h2>
+    <p class="hint">Usa il nome e il PIN che ti ha dato Federico o Giacomo. Resti collegato su questo telefono.</p>
+    <label class="f">Nome<input id="l-nome" autocomplete="username" autocapitalize="words"></label>
+    <label class="f">PIN<input id="l-pin" type="password" inputmode="numeric" autocomplete="current-password"></label>
+    <button class="btn primary" id="l-go">Entra</button>
+    <p class="hint" id="l-err"></p>
+  </section>
+
+  <main id="view-form" hidden>
+    <section class="card" id="sec-serata">
+      <h2>Serata <span id="stato-chip" class="chip">nuova</span></h2>
+      <div class="row2">
+        <label class="f">Data della serata<input type="date" id="f-data"></label>
+        <label class="f">Giorno<input id="f-giorno" readonly tabindex="-1"></label>
+      </div>
+      <p class="hint" id="data-hint">Dopo mezzanotte la data proposta è quella della sera prima.</p>
+    </section>
+
+    <section class="card" id="sec-pos">
+      <h2>Chiusura POS <span class="sum" id="sum-pos">0,00</span></h2>
+      <p class="hint">Fai la chiusura sul POS, poi fotografa lo scontrino ben dritto e vicino. L'app legge i totali; controlla sempre che i numeri coincidano con la carta.</p>
+      <div id="pos-list" class="list"></div>
+      <div class="adds">
+        <button class="btn ghost small" id="add-pos">+ Secondo POS</button>
+        <label class="f" style="display:flex;align-items:center;gap:6px;color:var(--muted)"><input type="checkbox" id="f-nopos" style="width:auto"> Stasera nessun pagamento con POS</label>
+      </div>
+    </section>
+
+    <section class="card" id="sec-entrate">
+      <h2>Contanti e tessere <span class="sum" id="sum-cash">0,00</span></h2>
+      <div class="row2">
+        <label class="f">Contanti incassati (€)<input class="num" inputmode="decimal" id="f-cash" placeholder="0"></label>
+        <label class="f">Libri pagati col POS, conto terzi (€)<input class="num" inputmode="decimal" id="f-libri" placeholder="0"></label>
+      </div>
+      <div class="row2">
+        <label class="f">Tessere fatte (numero)<input class="num" inputmode="numeric" id="f-tess-n" placeholder="0"></label>
+        <label class="f">Tessere incassate (€)<input class="num" inputmode="decimal" id="f-tess-e" placeholder="0"></label>
+      </div>
+      <p class="hint">Contanti incassati = tutto il contante entrato stasera, prima di pagare staff, DJ e spese. Le tessere si segnano a parte ma sono già dentro i contanti o il POS: non vengono sommate di nuovo.</p>
+    </section>
+
+    <section class="card" id="sec-persone">
+      <h2>Staff, DJ e artisti <span class="sum" id="sum-persone">0,00</span></h2>
+      <div id="persone-list" class="list"></div>
+      <div class="adds">
+        <button class="btn ghost small" data-add="staff">+ Staff</button>
+        <button class="btn ghost small" data-add="dj">+ DJ</button>
+        <button class="btn ghost small" data-add="artista">+ Artista</button>
+      </div>
+      <p class="hint">"Pagato in cassa" vuol dire che i soldi sono usciti dalla cassa stasera. "Da pagare" resta come debito da saldare.</p>
+    </section>
+
+    <section class="card" id="sec-spese">
+      <h2>Spese della serata <span class="sum" id="sum-spese">0,00</span></h2>
+      <div id="spese-list" class="list"></div>
+      <div class="adds"><button class="btn ghost small" id="add-spesa">+ Spesa</button></div>
+      <p class="hint">Limoni, ghiaccio, bicchieri, candele… Indica se l'hai pagata con i soldi della cassa o di tasca tua (così ti viene restituita).</p>
+    </section>
+
+    <section class="card" id="sec-mov">
+      <h2>Altri movimenti di cassa <span class="sum" id="sum-mov">0,00</span></h2>
+      <div id="mov-list" class="list"></div>
+      <div class="adds"><button class="btn ghost small" id="add-mov">+ Movimento</button></div>
+      <p class="hint">Soldi presi dalla cassa per restituire un anticipo, arretrati pagati, soldi messi da parte per qualcuno.</p>
+    </section>
+
+    <section class="card" id="sec-fondo">
+      <h2>Fondo cassa</h2>
+      <div class="row2">
+        <label class="f">Fondo trovato all'apertura (€)<input class="num" inputmode="decimal" id="f-fondo-trovato" placeholder="0"></label>
+        <label class="f">Contante contato in cassa a fine serata (€)<input class="num" inputmode="decimal" id="f-contato" placeholder="dopo aver pagato tutti"></label>
+      </div>
+      <div class="row2">
+        <label class="f">Fondo atteso per domani (€)<input class="num auto" id="f-busta" readonly tabindex="-1"></label>
+        <label class="f">Differenza (€)<input class="num auto" id="f-diff" readonly tabindex="-1"></label>
+      </div>
+    </section>
+
+    <section class="card" id="sec-note">
+      <h2>Note</h2>
+      <textarea id="f-note" rows="3" placeholder="Serata, problemi, cose da sapere per domani"></textarea>
+    </section>
+
+    <section class="card" id="sec-riepilogo">
+      <h2>Riepilogo e controlli</h2>
+      <div class="kv" id="kv"></div>
+      <ul class="alerts" id="alerts"></ul>
+      <button class="btn primary" id="btn-invia">Invia chiusura</button>
+      <button class="btn small" id="btn-nuova">Svuota e inizia una nuova chiusura</button>
+    </section>
+  </main>
+
+  <main id="view-arch" hidden>
+    <div class="toolbar">
+      <select id="arch-anno" aria-label="Anno"></select>
+      <select id="arch-filtro" aria-label="Filtro">
+        <option value="tutte">Tutte le serate</option>
+        <option value="avvisi">Solo con avvisi</option>
+        <option value="app">Solo inviate dall'app</option>
+      </select>
+      <button class="btn small" id="btn-csv">Scarica CSV</button>
+    </div>
+    <div id="arch-list"><div class="empty">Le chiusure inviate compariranno qui, raggruppate per mese.</div></div>
+  </main>
+</div>
+
+<div class="bar" id="bar" hidden>
+  <div class="in">
+    <div class="tot"><span>Incasso serata (POS + contanti)</span><b id="bar-tot">0,00 €</b></div>
+    <span class="chip" id="bar-chip">da compilare</span>
+    <button class="btn primary" id="bar-go">Rivedi</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const GIORNI = ["dom","lun","mar","mer","gio","ven","sab"];
+const MESI = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+const STAFF_NOTI = []; // i nomi si imparano dall'archivio
+const fmt = n => (Number.isFinite(n) ? n : 0).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2 = n => Math.round((n||0)*100)/100;
+function num(v){ if(v==null) return 0; if(typeof v==="number") return v; const s=String(v).trim().replace(/\s|€/g,""); if(!s) return 0;
+  let t=s; if(/,\d{1,2}$/.test(t)) t=t.replace(/\./g,"").replace(",","."); else t=t.replace(/,/g,"");
+  const n=parseFloat(t); return Number.isFinite(n)?n:0; }
+function h(tag, attrs, ...kids){ const e=document.createElement(tag); if(attrs) for(const[k,v] of Object.entries(attrs)){ if(v==null||v===false) continue;
+  if(k==="text") e.textContent=v; else if(k.startsWith("on")) e.addEventListener(k.slice(2),v); else if(k==="class") e.className=v; else e.setAttribute(k, v===true?"":v); }
+  for(const k of kids.flat()) if(k!=null) e.append(k.nodeType?k:document.createTextNode(String(k))); return e; }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,3500); }
+function isoDate(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function defaultServiceDate(){ const d=new Date(); if(d.getHours()<12) d.setDate(d.getDate()-1); return isoDate(d); }
+function dayName(iso){ if(!iso) return ""; const [y,m,d]=iso.split("-").map(Number); return GIORNI[new Date(y,m-1,d).getDay()]; }
+function addDays(iso,n){ const [y,m,d]=iso.split("-").map(Number); const x=new Date(y,m-1,d); x.setDate(x.getDate()+n); return isoDate(x); }
+let uidc=0; const uid=()=>"r"+Date.now().toString(36)+(uidc++);
+
+/* ---------- stato ---------- */
+function blank(){ return { data: defaultServiceDate(), nopos:false, pos:[newPos()], cash:"", libri:"", tessereN:"", tessereE:"",
+  persone:[], spese:[], movimenti:[], fondoTrovato:"", contato:"", fondoLasciato:"", note:"" }; }
+function newPos(){ return { id:uid(), circuiti:[{nome:"PostePay",importo:""},{nome:"Bancomat",importo:""}], totaleStampato:"", dataScontrino:"", ora:"", tml:"", lettura:null, fotoId:null, thumb:null }; }
+let S = blank();
+let existing = null;        // documento già in archivio per la data scelta
+let loadedFrom = null;      // data del documento caricato per modifica
+const B=window.Baronato; let me=B.auth.get(); const myId=null;
+const archive = new Map();  // data -> doc
+
+const DRAFT_KEY="baronato-chiusura-bozza";
+function saveDraft(){ try{ localStorage.setItem(DRAFT_KEY, JSON.stringify({S, loadedFrom, t:Date.now()})); }catch(e){} }
+function loadDraft(){ try{ const x=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null"); if(x && x.S && Date.now()-x.t < 36*3600e3){ S=Object.assign(blank(), x.S); S.pos.forEach(p=>p.thumb=null); loadedFrom=x.loadedFrom||null; return true; } }catch(e){} return false; }
+
+/* ---------- calcoli ---------- */
+function posTot(p){ return r2(p.circuiti.reduce((a,c)=>a+num(c.importo),0)); }
+function compute(){
+  const pos = S.nopos ? 0 : r2(S.pos.reduce((a,p)=>a+posTot(p),0));
+  const cash = num(S.cash), libri=num(S.libri);
+  const incasso = r2(pos + cash);
+  const persone = S.persone.map(p=>({...p, imp:num(p.importo)}));
+  const costoPers = r2(persone.reduce((a,p)=>a+p.imp,0));
+  const pagatiCassa = r2(persone.filter(p=>p.pagato==="cassa").reduce((a,p)=>a+p.imp,0));
+  const daPagare = r2(persone.filter(p=>p.pagato==="da_pagare").reduce((a,p)=>a+p.imp,0));
+  const speseTot = r2(S.spese.reduce((a,s)=>a+num(s.importo),0));
+  const speseCassa = r2(S.spese.filter(s=>s.pagatoDa==="cassa").reduce((a,s)=>a+num(s.importo),0));
+  const speseAnticipate = r2(speseTot - speseCassa);
+  const movNetto = r2(S.movimenti.reduce((a,m)=>a+(m.verso==="entrata"?1:-1)*num(m.importo),0));
+  const fondoTrovato=num(S.fondoTrovato);
+  const cassaAttesa = r2(fondoTrovato + cash - pagatiCassa - speseCassa + movNetto);
+  const contatoSet = String(S.contato).trim()!=="";
+  const contato = num(S.contato);
+  const diffCassa = contatoSet ? r2(contato - cassaAttesa) : null;
+  // il contante che avanza resta in cassa: è il fondo che trova chi apre la sera dopo
+  const lasciato = contatoSet ? contato : cassaAttesa;
+  const busta = 0;
+  return { pos, cash, libri, incasso, incassoNetto:r2(incasso-libri), costoPers, pagatiCassa, daPagare, speseTot, speseCassa, speseAnticipate, movNetto,
+    fondoTrovato, cassaAttesa, contatoSet, contato, diffCassa, lasciato, busta, quotaCash: incasso>0 ? cash/incasso : null,
+    incidenzaPers: incasso>0 ? costoPers/incasso : null };
+}
+function checks(c){
+  const a=[]; // {lvl:'bad'|'warn'|'ok', t}
+  if(!S.data) a.push({lvl:"bad",t:"Manca la data della serata."});
+  if(existing && loadedFrom!==S.data) a.push({lvl:"warn",t:"Per il "+S.data+" esiste già una chiusura in archivio: inviando la sostituisci (la versione precedente resta nello storico)."});
+  if(!S.nopos){
+    S.pos.forEach((p,i)=>{
+      const lab = S.pos.length>1 ? "POS "+(i+1)+": " : "";
+      const t=posTot(p);
+      if(t===0) a.push({lvl:"bad",t:lab+"nessun importo POS. Se stasera non hai usato il POS spunta la casella apposita."});
+      if(!p.fotoId && !p.thumb && t>0) a.push({lvl:"warn",t:lab+"manca la foto dello scontrino di chiusura."});
+      if(String(p.totaleStampato).trim()!=="" && Math.abs(num(p.totaleStampato)-t)>0.009) a.push({lvl:"bad",t:lab+"la somma dei circuiti ("+fmt(t)+") non coincide con il TOTALE POS stampato ("+fmt(num(p.totaleStampato))+"). Ricontrolla lo scontrino."});
+      if(p.dataScontrino && S.data && p.dataScontrino!==S.data && p.dataScontrino!==addDays(S.data,1)) a.push({lvl:"bad",t:lab+"lo scontrino è del "+p.dataScontrino+", non corrisponde alla serata del "+S.data+". Forse è la chiusura di un altro giorno, o la chiusura di ieri è saltata."});
+    });
+  }
+  if(String(S.cash).trim()==="") a.push({lvl:"bad",t:"Manca l'importo dei contanti incassati (scrivi 0 se non ci sono)."});
+  if(c.quotaCash!=null && c.incasso>200 && (c.quotaCash<0.12 || c.quotaCash>0.55)) a.push({lvl:"warn",t:"I contanti sono il "+Math.round(c.quotaCash*100)+"% dell'incasso: di solito sono intorno al 25-30%. Ricontrolla il conteggio."});
+  if(S.persone.filter(p=>p.ruolo==="staff").length===0) a.push({lvl:"warn",t:"Nessuno staff indicato."});
+  S.persone.forEach(p=>{ if(!String(p.nome).trim()) a.push({lvl:"bad",t:"C'è una riga di "+p.ruolo+" senza nome."}); if(String(p.importo).trim()==="") a.push({lvl:"warn",t:(p.nome||p.ruolo)+": manca il compenso (scrivi 0 se non dovuto)."}); });
+  S.spese.forEach(s=>{ if(!String(s.descrizione).trim()||num(s.importo)===0) a.push({lvl:"warn",t:"Una spesa è senza descrizione o importo."}); if(s.pagatoDa==="anticipo"&&!String(s.chi).trim()) a.push({lvl:"warn",t:"Spesa \""+(s.descrizione||"")+"\" pagata di tasca: indica chi l'ha pagata."}); });
+  if(String(S.fondoTrovato).trim()==="") a.push({lvl:"warn",t:"Manca il fondo cassa trovato all'apertura."});
+  if(!c.contatoSet) a.push({lvl:"warn",t:"Conta il contante in cassa a fine serata: serve per verificare che i conti tornino."});
+  else if(Math.abs(c.diffCassa)>=1) a.push({lvl: Math.abs(c.diffCassa)>=10?"bad":"warn", t:"La cassa non torna: hai contato "+fmt(c.contato)+" € ma dovrebbero esserci "+fmt(c.cassaAttesa)+" € ("+(c.diffCassa>0?"+":"")+fmt(c.diffCassa)+" €). Ricontrolla contanti, pagamenti e spese."});
+  else a.push({lvl:"ok",t:"La cassa torna: contante contato = contante atteso."});
+  if(c.cassaAttesa<0) a.push({lvl:"bad",t:"Secondo i numeri inseriti la cassa va sotto zero ("+fmt(c.cassaAttesa)+" €): sono usciti più contanti di quelli entrati. Manca un'entrata (per esempio soldi messi da un socio) o un importo è sbagliato."});
+  const prev=[...archive.values()].filter(d=>d.data<S.data && d.fondoLasciato!=null).sort((x,y)=>y.data.localeCompare(x.data))[0];
+  if(prev && String(S.fondoTrovato).trim()!=="" && Math.abs(num(S.fondoTrovato)-prev.fondoLasciato)>=1) a.push({lvl:"warn",t:"Hai trovato "+fmt(num(S.fondoTrovato))+" € di fondo, ma la chiusura del "+prev.data.slice(8)+"/"+prev.data.slice(5,7)+" ne aveva lasciati "+fmt(prev.fondoLasciato)+" €. Se qualcuno ha preso o messo soldi in mezzo, scrivilo nelle note."});
+  return a;
+}
+
+/* ---------- render form ---------- */
+function moneyInput(val, oninput, extra){ return h("input",Object.assign({class:"num",inputmode:"decimal",value:val??"",placeholder:"0",oninput:e=>{oninput(e.target.value);changed();}},extra||{})); }
+function seg(options, value, onpick){ const w=h("div",{class:"seg"}); options.forEach(([v,l])=>w.append(h("button",{type:"button","aria-pressed":String(v===value),text:l,onclick:()=>{onpick(v);renderLists();changed();}}))); return w; }
+
+function renderPos(){
+  const box=$("pos-list"); box.replaceChildren();
+  $("f-nopos").checked=S.nopos;
+  if(S.nopos){ $("add-pos").hidden=true; return; }
+  $("add-pos").hidden = S.pos.length>=2;
+  S.pos.forEach((p,i)=>{
+    const card=h("div",{class:"receipt"});
+    const head=h("div",{style:"display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:var(--font)"},
+      h("strong",{text: S.pos.length>1?"POS "+(i+1):"Scontrino di chiusura"}),
+      S.pos.length>1? h("button",{class:"icon-btn","aria-label":"Togli questo POS",text:"×",onclick:()=>{S.pos.splice(i,1);renderLists();changed();}}):null);
+    card.append(head);
+    const fileIn=h("input",{type:"file",accept:"image/*",capture:"environment",hidden:true,onchange:e=>{ const f=e.target.files&&e.target.files[0]; if(f) handlePhoto(p,f); e.target.value=""; }});
+    const shot=h("button",{class:"btn primary",type:"button",text: p.thumb||p.fotoId ? "Rifai la foto" : "Fotografa lo scontrino",onclick:()=>fileIn.click()});
+    card.append(h("div",{style:"display:flex;gap:8px;flex-wrap:wrap;font-family:var(--font)"},shot,fileIn));
+    if(p.lettura){ card.append(h("div",{class:"ocr-state "+(p.lettura.stato==="ok"?"ok":p.lettura.stato==="errore"?"bad":""),text:p.lettura.msg})); }
+    if(p.thumb) card.append(h("img",{class:"thumb",src:p.thumb,alt:"Foto dello scontrino"}));
+    else if(p.fotoId) card.append(h("div",{class:"hint",text:"Foto salvata in archivio."}));
+    p.circuiti.forEach((c,j)=>{
+      card.append(h("div",{class:"line"},
+        h("input",{value:c.nome,"aria-label":"Circuito",oninput:e=>{c.nome=e.target.value;changed(false);}}),
+        moneyInput(c.importo,v=>c.importo=v,{"aria-label":"Totale "+c.nome, class:"num"+(p.lettura&&p.lettura.stato==="ok"?" auto":"")}),
+        h("button",{class:"icon-btn","aria-label":"Togli circuito",text:"×",onclick:()=>{p.circuiti.splice(j,1);renderLists();changed();}})));
+    });
+    card.append(h("button",{class:"btn ghost small",type:"button",style:"justify-self:start;font-family:var(--font)",text:"+ Circuito",onclick:()=>{p.circuiti.push({nome:"",importo:""});renderLists();}}));
+    card.append(h("div",{class:"tot"},h("span",{text:"Somma circuiti"}),h("span",{id:"postot-"+i,text:fmt(posTot(p))})));
+    card.append(h("div",{class:"meta"},
+      h("label",{class:"f"},"TOTALE POS stampato",moneyInput(p.totaleStampato,v=>p.totaleStampato=v)),
+      h("label",{class:"f"},"Data scontrino",h("input",{type:"date",value:p.dataScontrino||"",oninput:e=>{p.dataScontrino=e.target.value;changed();}}))));
+    card.append(h("div",{class:"meta"},
+      h("label",{class:"f"},"Ora",h("input",{value:p.ora||"",placeholder:"03:34",oninput:e=>{p.ora=e.target.value;changed(false);}})),
+      h("label",{class:"f"},"Terminale (TML)",h("input",{value:p.tml||"",inputmode:"numeric",oninput:e=>{p.tml=e.target.value;changed(false);}}))));
+    box.append(card);
+  });
+}
+function nameList(){ const set=new Set(STAFF_NOTI); archive.forEach(d=>(d.persone||[]).forEach(p=>p.nome&&set.add(p.nome))); return [...set].sort((a,b)=>a.localeCompare(b,"it")); }
+function renderPersone(){
+  const box=$("persone-list"); box.replaceChildren();
+  let dl=$("dl-nomi"); if(!dl){ dl=h("datalist",{id:"dl-nomi"}); document.body.append(dl); }
+  dl.replaceChildren(...nameList().map(n=>h("option",{value:n})));
+  if(!S.persone.length) box.append(h("p",{class:"hint",text:"Aggiungi chi ha lavorato stasera."}));
+  S.persone.forEach((p,i)=>{
+    const ruoloLab={staff:"Staff",dj:"DJ",artista:"Artista"}[p.ruolo]||p.ruolo;
+    box.append(h("div",{class:"item"},
+      h("label",{class:"f"},ruoloLab,h("input",{value:p.nome,list:"dl-nomi",placeholder:"Nome",oninput:e=>{p.nome=e.target.value;changed(false);}})),
+      h("label",{class:"f"},"€",moneyInput(p.importo,v=>p.importo=v)),
+      h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:()=>{S.persone.splice(i,1);renderLists();changed();}}),
+      h("div",{class:"sub"},
+        seg([["cassa","Pagato in cassa"],["da_pagare","Da pagare"],["altro","Pagato in altro modo"]],p.pagato,v=>p.pagato=v),
+        p.ruolo==="staff"? seg([["intero","Turno intero"],["mezzo","Mezzo turno"]],p.turno||"intero",v=>p.turno=v):null)));
+  });
+}
+function renderSpese(){
+  const box=$("spese-list"); box.replaceChildren();
+  S.spese.forEach((s,i)=>{
+    box.append(h("div",{class:"item"},
+      h("label",{class:"f"},"Cosa",h("input",{value:s.descrizione,placeholder:"es. limoni",oninput:e=>{s.descrizione=e.target.value;changed(false);}})),
+      h("label",{class:"f"},"€",moneyInput(s.importo,v=>s.importo=v)),
+      h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:()=>{S.spese.splice(i,1);renderLists();changed();}}),
+      h("div",{class:"sub"},
+        seg([["cassa","Con soldi della cassa"],["anticipo","Di tasca mia / di altri"]],s.pagatoDa,v=>s.pagatoDa=v),
+        s.pagatoDa==="anticipo"? h("input",{value:s.chi||"",list:"dl-nomi",placeholder:"Chi l'ha pagata",style:"width:auto;flex:1;min-width:120px",oninput:e=>{s.chi=e.target.value;changed(false);}}):null)));
+  });
+}
+function renderMov(){
+  const box=$("mov-list"); box.replaceChildren();
+  S.movimenti.forEach((m,i)=>{
+    box.append(h("div",{class:"item"},
+      h("label",{class:"f"},"Descrizione",h("input",{value:m.descrizione,placeholder:"es. Giacomo riprende anticipo DJ",oninput:e=>{m.descrizione=e.target.value;changed(false);}})),
+      h("label",{class:"f"},"€",moneyInput(m.importo,v=>m.importo=v)),
+      h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:()=>{S.movimenti.splice(i,1);renderLists();changed();}}),
+      h("div",{class:"sub"},seg([["uscita","Uscito dalla cassa"],["entrata","Entrato in cassa"]],m.verso,v=>m.verso=v))));
+  });
+}
+function renderLists(){ renderPos(); renderPersone(); renderSpese(); renderMov(); }
+function syncFields(){
+  $("f-data").value=S.data||""; $("f-giorno").value=dayName(S.data);
+  $("f-cash").value=S.cash; $("f-libri").value=S.libri; $("f-tess-n").value=S.tessereN; $("f-tess-e").value=S.tessereE;
+  $("f-fondo-trovato").value=S.fondoTrovato; $("f-contato").value=S.contato; $("f-note").value=S.note;
+}
+function renderSummary(){
+  const c=compute(), al=checks(c);
+  $("sum-pos").textContent=fmt(c.pos); $("sum-cash").textContent=fmt(c.cash); $("sum-persone").textContent=fmt(c.costoPers);
+  $("sum-spese").textContent=fmt(c.speseTot); $("sum-mov").textContent=(c.movNetto>0?"+":"")+fmt(c.movNetto);
+  S.pos.forEach((p,i)=>{ const e=$("postot-"+i); if(e) e.textContent=fmt(posTot(p)); });
+  $("f-busta").value=fmt(c.cassaAttesa); $("f-diff").value=c.contatoSet?(c.diffCassa>0?"+":"")+fmt(c.diffCassa):"";
+  $("f-giorno").value=dayName(S.data);
+  const kv=$("kv"); kv.replaceChildren();
+  const row=(k,v,strong)=>{ kv.append(h("div",{class:strong?"strong":null,text:k}),h("div",{class:"v"+(strong?" strong":""),text:v})); };
+  row("POS",fmt(c.pos)); row("Contanti",fmt(c.cash)); row("Incasso serata",fmt(c.incasso)+" €",true);
+  if(c.libri) row("di cui libri conto terzi","−"+fmt(c.libri));
+  kv.append(h("hr"));
+  row("Staff, DJ, artisti",fmt(c.costoPers)); row("di cui pagati in cassa",fmt(c.pagatiCassa)); row("di cui da pagare",fmt(c.daPagare));
+  row("Spese",fmt(c.speseTot)); if(c.speseAnticipate) row("di cui anticipate da qualcuno",fmt(c.speseAnticipate));
+  kv.append(h("hr"));
+  row("Fondo trovato",fmt(c.fondoTrovato)); row("Contante atteso in cassa",fmt(c.cassaAttesa),true);
+  if(c.contatoSet){ row("Contante contato",fmt(c.contato)); row("Differenza",(c.diffCassa>0?"+":"")+fmt(c.diffCassa),true); }
+  row("Fondo che resta in cassa",fmt(c.lasciato),true);
+  const ul=$("alerts"); ul.replaceChildren(...al.map(x=>h("li",{class:x.lvl==="warn"?null:x.lvl,text:x.t})));
+  const nb=al.filter(x=>x.lvl==="bad").length, nw=al.filter(x=>x.lvl==="warn").length;
+  $("bar-tot").textContent=fmt(c.incasso)+" €";
+  const chip=$("bar-chip"); chip.className="chip "+(nb?"bad":nw?"warn":"ok"); chip.textContent= nb? nb+" da correggere" : nw? nw+" avvisi" : "tutto torna";
+  const sc=$("stato-chip"); if(loadedFrom){ sc.className="chip warn"; sc.textContent="modifica"; } else if(existing){ sc.className="chip bad"; sc.textContent="già inviata"; } else { sc.className="chip"; sc.textContent="nuova"; }
+  return {c,al};
+}
+let draftT=null;
+function changed(rerender){ renderSummary(); clearTimeout(draftT); draftT=setTimeout(saveDraft,400); }
+
+/* ---------- foto e lettura scontrino ---------- */
+function loadImage(file){ return new Promise((res,rej)=>{ const u=URL.createObjectURL(file); const im=new Image(); im.onload=()=>{res(im);URL.revokeObjectURL(u);}; im.onerror=()=>{rej(new Error("img"));URL.revokeObjectURL(u);}; im.src=u; }); }
+function toBlob(img,max,q){ const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)); const cv=document.createElement("canvas"); cv.width=Math.round(img.naturalWidth*s); cv.height=Math.round(img.naturalHeight*s);
+  cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height); return new Promise(r=>cv.toBlob(b=>r({blob:b,url:cv.toDataURL("image/jpeg",q)}),"image/jpeg",q)); }
+async function handlePhoto(p,file){
+  let img; try{ img=await loadImage(file); }catch(e){ p.lettura={stato:"errore",msg:"Non riesco ad aprire la foto. Riprova."}; renderLists(); return; }
+  let small=await toBlob(img,900,0.6); if(small.url.length>190000) small=await toBlob(img,700,0.5);
+  p.thumb=small.url; p.fotoId=null;
+  p.lettura={stato:"lettura",msg:"Sto leggendo lo scontrino… (5-20 secondi)"}; renderLists();
+  try{
+    const big=await toBlob(img,1600,0.85);
+    const res=await B.call("ocr",{image:big.url});
+    const r=B.parseReceipt(res.text);
+    if(!r.circuiti.length && r.totale_pos==null){ p.lettura={stato:"errore",msg:"Non trovo i totali nello scontrino. Rifai la foto più dritta e vicina, con buona luce, oppure copia i totali a mano."}; }
+    else{
+      if(r.circuiti.length) p.circuiti=r.circuiti.map(c=>({nome:c.nome,importo:c.importo==null?"":String(c.importo).replace(".",",")}));
+      p.totaleStampato=r.totale_pos==null?"":String(r.totale_pos).replace(".",",");
+      if(r.data) p.dataScontrino=r.data; if(r.ora) p.ora=r.ora; if(r.tml) p.tml=r.tml;
+      p.lettura = r.coerente ? {stato:"ok",msg:"Letto: i circuiti sommano al TOTALE POS. Controlla comunque con lo scontrino."}
+        : {stato:"errore",msg:"Letto in parte: i numeri non tornano tra loro. Controllali uno per uno con lo scontrino."};
+    }
+  }catch(e){ p.lettura={stato:"manuale",msg: e&&e.code==="offline"?"Senza connessione non posso leggere la foto: copia i totali a mano.":"Lettura non riuscita: copia i totali a mano dallo scontrino."}; }
+  renderLists(); changed();
+}
+
+/* ---------- invio ---------- */
+function serialize(c,al){
+  const clean=o=>JSON.parse(JSON.stringify(o));
+  return clean({
+    data:S.data, giorno:dayName(S.data), mese:S.data.slice(0,7), fonte:"app", versione:1,
+    nopos:S.nopos,
+    pos:S.nopos?[]:S.pos.map(p=>({circuiti:p.circuiti.map(x=>({nome:x.nome,importo:r2(num(x.importo))})),totale:posTot(p),totaleStampato:String(p.totaleStampato).trim()===""?null:r2(num(p.totaleStampato)),dataScontrino:p.dataScontrino||null,ora:p.ora||null,tml:p.tml||null,fotoId:p.fotoId||null,lettura:p.lettura?p.lettura.stato:null})),
+    cash:r2(c.cash), libriPos:r2(c.libri), tessereN:Math.round(num(S.tessereN)), tessereEuro:r2(num(S.tessereE)),
+    persone:S.persone.map(p=>({nome:String(p.nome).trim(),ruolo:p.ruolo,importo:r2(num(p.importo)),pagato:p.pagato,turno:p.ruolo==="staff"?(p.turno||"intero"):null})),
+    spese:S.spese.map(s=>({descrizione:String(s.descrizione).trim(),importo:r2(num(s.importo)),pagatoDa:s.pagatoDa,chi:s.pagatoDa==="anticipo"?String(s.chi||"").trim():null})),
+    movimenti:S.movimenti.map(m=>({descrizione:String(m.descrizione).trim(),importo:r2(num(m.importo)),verso:m.verso})),
+    fondoTrovato:r2(c.fondoTrovato), contato:c.contatoSet?r2(c.contato):null, fondoLasciato:r2(c.lasciato), note:String(S.note||"").trim(),
+    calcoli:{pos:c.pos,incasso:c.incasso,incassoNetto:c.incassoNetto,costoPersonale:c.costoPers,pagatiCassa:c.pagatiCassa,daPagare:c.daPagare,speseTot:c.speseTot,speseCassa:c.speseCassa,speseAnticipate:c.speseAnticipate,movimentiNetto:c.movNetto,cassaAttesa:c.cassaAttesa,differenzaCassa:c.diffCassa,quotaCash:c.quotaCash==null?null:Math.round(c.quotaCash*1000)/1000},
+    avvisi:al.filter(x=>x.lvl!=="ok").map(x=>({livello:x.lvl,testo:x.t})),
+    inviataDa:myId||null, inviataIl:new Date().toISOString()
+  });
+}
+let sending=false, confirmSend=false;
+async function invia(){
+  if(sending) return;
+  const {c,al}=renderSummary();
+  const bad=al.filter(x=>x.lvl==="bad");
+  if(bad.length && !confirmSend){ confirmSend=true; $("btn-invia").textContent="Invia lo stesso ("+bad.length+" da correggere)"; toast("Ci sono "+bad.length+" problemi in rosso. Correggili oppure premi di nuovo per inviare comunque."); $("sec-riepilogo").scrollIntoView({behavior:"smooth"}); return; }
+  sending=true; $("btn-invia").disabled=true; $("btn-invia").textContent="Invio in corso…";
+  let doc, foto;
+  try{
+    doc=serialize(c,al); doc.inviataDa=me&&me.nome||null;
+    foto=S.pos.map(p=>p.thumb && !p.fotoId ? {dataUrl:p.thumb} : null);
+    const r=await B.call("saveChiusura",{doc,foto});
+    (r.fotoIds||[]).forEach((id,k)=>{ if(S.pos[k]) S.pos[k].fotoId=id; });
+    toast("Chiusura del "+S.data+" inviata.");
+    try{ localStorage.removeItem(DRAFT_KEY); }catch(e){}
+    loadedFrom=S.data; existing=Object.assign(doc,{versione:r.versione}); archive.set(S.data,existing);
+  }catch(e){
+    if(e&&(e.code==="offline"||e.code==="server")){ B.queue.add({action:"saveChiusura",key:S.data,payload:{doc,foto}}); toast("Niente connessione: la chiusura è salvata sul telefono e parte da sola appena torna la rete."); showQueue(); }
+    else toast("Invio non riuscito: "+(e&&e.message||"errore")+".");
+  }finally{ sending=false; confirmSend=false; $("btn-invia").disabled=false; $("btn-invia").textContent="Invia chiusura"; renderSummary(); }
+}
+
+/* ---------- carica una chiusura per modificarla ---------- */
+function fromDoc(d){
+  const s=blank(); s.data=d.data; s.nopos=!!d.nopos;
+  const t=v=>v==null||v===0?"":String(v).replace(".",",");
+  s.pos=(d.pos&&d.pos.length?d.pos:[{}]).map(p=>Object.assign(newPos(),{circuiti:(p.circuiti&&p.circuiti.length?p.circuiti:[{nome:"POS",importo:p.totale}]).map(x=>({nome:x.nome,importo:t(x.importo)})),totaleStampato:t(p.totaleStampato),dataScontrino:p.dataScontrino||"",ora:p.ora||"",tml:p.tml||"",fotoId:p.fotoId||null}));
+  if(d.fonte==="storico" && d.posTotale!=null && !(d.pos&&d.pos.length)) s.pos=[Object.assign(newPos(),{circuiti:[{nome:"POS",importo:t(d.posTotale)}],totaleStampato:t(d.posScontrino)})];
+  s.cash=d.cash==null?"":String(d.cash).replace(".",","); s.libri=t(d.libriPos); s.tessereN=t(d.tessereN); s.tessereE=t(d.tessereEuro);
+  s.persone=(d.persone||[]).map(p=>({nome:p.nome||"",ruolo:p.ruolo||"staff",importo:p.importo==null?"":String(p.importo).replace(".",","),pagato:p.pagato||"cassa",turno:p.turno||"intero"}));
+  s.spese=(d.spese||[]).map(x=>({descrizione:x.descrizione||"",importo:t(x.importo),pagatoDa:x.pagatoDa||"cassa",chi:x.chi||""}));
+  s.movimenti=(d.movimenti||[]).map(x=>({descrizione:x.descrizione||"",importo:t(x.importo),verso:x.verso||"uscita"}));
+  s.fondoTrovato=d.fondoTrovato==null?"":String(d.fondoTrovato).replace(".",","); s.contato=d.contato==null?"":String(d.contato).replace(".",",");
+  s.fondoLasciato=d.fondoLasciato==null?"":String(d.fondoLasciato).replace(".",","); s.note=d.note||"";
+  return s;
+}
+async function openDoc(d){
+  S=fromDoc(d); loadedFrom=d.data; existing=d; syncFields(); renderLists(); renderSummary(); showTab("form"); window.scrollTo(0,0);
+  const ids=d.fotoIds||[]; for(let k=0;k<S.pos.length;k++){ const id=ids[k]; if(id){ S.pos[k].fotoId=id; try{ const r=await B.call("getFoto",{id}); S.pos[k].thumb=r.dataUrl; }catch(e){} } }
+  renderLists();
+}
+
+/* ---------- archivio ---------- */
+function incassoOf(d){ return d.calcoli&&d.calcoli.incasso!=null? d.calcoli.incasso : r2((d.posTotale||0)+(d.cash||0)); }
+function renderArchive(){
+  const box=$("arch-list"); const all=[...archive.values()].sort((a,b)=>b.data.localeCompare(a.data));
+  const anni=[...new Set(all.map(d=>d.data.slice(0,4)))];
+  const selA=$("arch-anno"); const cur=selA.value;
+  selA.replaceChildren(...anni.map(a=>h("option",{value:a,text:a}))); if(anni.includes(cur)) selA.value=cur;
+  const anno=selA.value, filtro=$("arch-filtro").value;
+  let rows=all.filter(d=>!anno||d.data.startsWith(anno));
+  if(filtro==="avvisi") rows=rows.filter(d=>(d.avvisi||[]).length);
+  if(filtro==="app") rows=rows.filter(d=>d.fonte==="app");
+  if(!rows.length){ box.replaceChildren(h("div",{class:"empty",text: all.length?"Nessuna serata con questo filtro.":"Le chiusure inviate compariranno qui, raggruppate per mese."})); return; }
+  const byM=new Map(); rows.forEach(d=>{ const m=d.data.slice(0,7); if(!byM.has(m)) byM.set(m,[]); byM.get(m).push(d); });
+  const out=[];
+  byM.forEach((list,m)=>{
+    const tot=r2(list.reduce((a,d)=>a+incassoOf(d),0)); const [y,mm]=m.split("-");
+    const sec=h("div",{class:"month"},h("h3",null,h("span",{text:MESI[+mm-1]+" "+y}),h("small",{text:list.length+" serate · "+fmt(tot)+" €"})));
+    list.forEach(d=>{
+      const nAv=(d.avvisi||[]).length; const bad=(d.avvisi||[]).some(a=>a.livello==="bad");
+      const pers=(d.persone||[]).filter(p=>p.ruolo==="staff").map(p=>p.nome).join(", ");
+      sec.append(h("button",{class:"night",type:"button",onclick:()=>openDoc(d)},
+        h("div",{class:"d"},d.data.slice(8)+"/"+d.data.slice(5,7),h("small",{text:d.giorno||dayName(d.data)})),
+        h("div",{class:"m"},h("div",{text:"POS "+fmt(d.calcoli?d.calcoli.pos:(d.posTotale||0))+" · cash "+fmt(d.cash||0)}),h("div",{text:pers||"—"})),
+        h("div",{style:"display:grid;justify-items:end;gap:4px"},h("span",{class:"v",text:fmt(incassoOf(d))}),
+          h("span",{class:"chip "+(d.fonte==="storico"?"":bad?"bad":nAv?"warn":"ok"),text: d.fonte==="storico"?"da foto":bad?"da rivedere":nAv?nAv+" avvisi":"ok"}))));
+    });
+    out.push(sec);
+  });
+  box.replaceChildren(...out);
+}
+function csvCell(v){ if(v==null) return ""; const s=typeof v==="number"? String(v).replace(".",",") : String(v); return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }
+async function exportCsv(){
+  const cols=["data","giorno","fonte","pos","cash","incasso","libri_pos","tessere_n","tessere_euro","staff","costo_personale","pagati_cassa","da_pagare","spese","spese_anticipate","fondo_trovato","contato","fondo_lasciato","differenza_cassa","avvisi","note"];
+  const rows=[...archive.values()].sort((a,b)=>a.data.localeCompare(b.data)).map(d=>{ const k=d.calcoli||{};
+    return [d.data,d.giorno,d.fonte,k.pos??d.posTotale,d.cash,incassoOf(d),d.libriPos,d.tessereN,d.tessereEuro,(d.persone||[]).map(p=>p.nome+" "+p.importo+(p.pagato==="da_pagare"?" (da pagare)":"")).join(", "),
+      k.costoPersonale,k.pagatiCassa,k.daPagare,k.speseTot,k.speseAnticipate,d.fondoTrovato,d.contato,d.fondoLasciato,k.differenzaCassa,(d.avvisi||[]).map(a=>a.testo).join(" | "),d.note].map(csvCell).join(";"); });
+  const data="﻿"+cols.join(";")+"\n"+rows.join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"})); a.download="chiusure_baronato.csv"; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+}
+
+/* ---------- navigazione ---------- */
+function showTab(t){ $("view-login").hidden=t!=="login"; $("view-form").hidden=t!=="form"; $("view-arch").hidden=t!=="arch"; $("bar").hidden=t!=="form"; document.querySelector("nav.tabs").hidden=t==="login"; if(t==="arch") loadArchive();
+  $("tab-form").setAttribute("aria-selected",String(t==="form")); $("tab-arch").setAttribute("aria-selected",String(t==="arch")); if(t==="arch") renderArchive(); }
+$("tab-form").onclick=()=>showTab("form"); $("tab-arch").onclick=()=>showTab("arch");
+$("arch-anno").onchange=renderArchive; $("arch-filtro").onchange=renderArchive; $("btn-csv").onclick=exportCsv;
+$("bar-go").onclick=()=>$("sec-riepilogo").scrollIntoView({behavior:"smooth"});
+$("btn-invia").onclick=invia;
+let resetArmed=false;
+$("btn-nuova").onclick=()=>{ if(!resetArmed){ resetArmed=true; $("btn-nuova").textContent="Premi di nuovo per svuotare tutto"; setTimeout(()=>{resetArmed=false;$("btn-nuova").textContent="Svuota e inizia una nuova chiusura";},4000); return; }
+  resetArmed=false; $("btn-nuova").textContent="Svuota e inizia una nuova chiusura"; S=blank(); loadedFrom=null; existing=archive.get(S.data)||null; try{localStorage.removeItem(DRAFT_KEY);}catch(e){} syncFields(); renderLists(); renderSummary(); window.scrollTo(0,0); };
+const bind=(id,key)=>$(id).addEventListener("input",e=>{ S[key]=e.target.value; changed(); });
+bind("f-cash","cash"); bind("f-libri","libri"); bind("f-tess-n","tessereN"); bind("f-tess-e","tessereE");
+bind("f-fondo-trovato","fondoTrovato"); bind("f-contato","contato"); bind("f-note","note");
+$("f-data").addEventListener("change",e=>{ S.data=e.target.value; existing=archive.get(S.data)||null; if(loadedFrom && loadedFrom!==S.data) loadedFrom=null; changed(); });
+$("f-nopos").addEventListener("change",e=>{ S.nopos=e.target.checked; renderLists(); changed(); });
+$("add-pos").onclick=()=>{ S.pos.push(newPos()); renderLists(); changed(); };
+document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{ const r=b.dataset.add; S.persone.push({nome:"",ruolo:r,importo:"",pagato:r==="staff"?"cassa":"da_pagare",turno:"intero"}); renderLists(); changed(); const ins=$("persone-list").querySelectorAll("input[list]"); ins[ins.length-1]?.focus(); });
+$("add-spesa").onclick=()=>{ S.spese.push({descrizione:"",importo:"",pagatoDa:"cassa",chi:""}); renderLists(); changed(); };
+$("add-mov").onclick=()=>{ S.movimenti.push({descrizione:"",importo:"",verso:"uscita"}); renderLists(); changed(); };
+
+/* ---------- avvio ---------- */
+if(!loadDraft()){ S.persone=[{nome:"",ruolo:"staff",importo:"",pagato:"cassa",turno:"intero"}]; }
+syncFields(); renderLists(); renderSummary();
+
+let archLoading=false, archLoadedAt=0;
+async function loadArchive(force){
+  if(archLoading || (!force && Date.now()-archLoadedAt<60000)) return;
+  archLoading=true;
+  try{ const r=await B.call("listChiusure"); archive.clear(); r.chiusure.forEach(d=>{ if(d&&d.data) archive.set(d.data,d); }); archLoadedAt=Date.now();
+    existing=archive.get(S.data)||null; if(loadedFrom && existing) loadedFrom=S.data; renderSummary(); if(!$("view-arch").hidden) renderArchive();
+    const dl=$("dl-nomi"); if(dl) dl.replaceChildren(...nameList().map(n=>h("option",{value:n})));
+  }catch(e){ if(e.code==="offline") { const o=$("offline"); o.textContent="Sei offline: l'archivio non si aggiorna, ma puoi compilare e inviare (parte appena torna la rete)."; o.hidden=false; } }
+  finally{ archLoading=false; }
+}
+function showQueue(){ const q=B.queue.list(); const o=$("offline"); if(q.length){ o.textContent=q.length===1?"1 chiusura in attesa di invio: parte appena c'è rete.":q.length+" chiusure in attesa di invio: partono appena c'è rete."; o.hidden=false; } else o.hidden=true; }
+function afterLogin(){ me=B.auth.get(); $("who").textContent=me.nome+(me.ruolo==="admin"?" · admin":""); $("btn-esci").hidden=false; $("lnk-admin").hidden=me.ruolo!=="admin"; showTab("form"); loadArchive(true); B.queue.flush().then(r=>{ if(r.sent) toast(r.sent+" chiusure in attesa inviate."); showQueue(); }); }
+$("l-go").onclick=async()=>{ $("l-err").textContent=""; $("l-go").disabled=true;
+  try{ await B.auth.login($("l-nome").value,$("l-pin").value); afterLogin(); }
+  catch(e){ $("l-err").textContent= e.code==="pin_errato"?"Nome o PIN non corretti.": e.code==="troppi_tentativi"?"Troppi tentativi: riprova tra 15 minuti.": e.code==="offline"?"Serve la connessione per il primo accesso.": "Accesso non riuscito ("+e.message+")."; }
+  finally{ $("l-go").disabled=false; } };
+$("l-pin").addEventListener("keydown",e=>{ if(e.key==="Enter") $("l-go").click(); });
+let exitArmed=false;
+$("btn-esci").onclick=()=>{ if(!exitArmed){ exitArmed=true; $("btn-esci").textContent="Conferma uscita"; setTimeout(()=>{exitArmed=false;$("btn-esci").textContent="Esci";},4000); return; } B.auth.logout(); location.reload(); };
+window.addEventListener("baronato-logout",()=>{ $("btn-esci").hidden=true; showTab("login"); $("l-err").textContent="Sessione scaduta: accedi di nuovo. La chiusura che stavi compilando resta salvata."; });
+window.addEventListener("baronato-sent",e=>{ toast(e.detail.sent+" chiusure in attesa inviate."); showQueue(); loadArchive(true); });
+if(me) afterLogin(); else showTab("login");
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>

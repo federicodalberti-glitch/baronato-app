@@ -1,0 +1,4 @@
+# mai pubblicare dati: le esportazioni restano fuori dal repository
+*.csv
+*.xlsx
+import/

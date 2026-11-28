@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2a49c0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Amministrazione Baronato</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+html{-webkit-text-size-adjust:100%}body{margin:0}:root{padding-top:env(safe-area-inset-top,0px)}
+.who-wrap{display:flex;gap:8px;align-items:center;min-width:0}.linkbtn{border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 0;text-decoration:none}
+/* Layout: una colonna da telefono, sezioni in ordine di chiusura cassa, barra totale fissa in basso. */
+:root{
+  --bg:#f3f4f7; --surface:#ffffff; --paper:#fffdf5; --ink:#151922; --muted:#5a6271; --line:#d9dde5;
+  --accent:#2a49c0; --accent-ink:#ffffff; --accent-soft:#e6ebfb;
+  --ok:#1b7647; --ok-soft:#e3f3ea; --warn:#9a5c05; --warn-soft:#fbefd9; --bad:#b0261c; --bad-soft:#fbe5e3;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1116; --surface:#161a21; --paper:#1b1f27; --ink:#e7eaf0; --muted:#9aa2b1; --line:#2a303b;
+  --accent:#86a0ff; --accent-ink:#0e1116; --accent-soft:#1f2741;
+  --ok:#53c48e; --ok-soft:#14291f; --warn:#e3a640; --warn-soft:#2d2312; --bad:#f2766b; --bad-soft:#301917; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#161a21; --paper:#1b1f27; --ink:#e7eaf0; --muted:#9aa2b1; --line:#2a303b;
+  --accent:#86a0ff; --accent-ink:#0e1116; --accent-soft:#1f2741;
+  --ok:#53c48e; --ok-soft:#14291f; --warn:#e3a640; --warn-soft:#2d2312; --bad:#f2766b; --bad-soft:#301917; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 140px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-left,0px)) 0}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.brand h1{font-size:18px;margin:0;letter-spacing:-.01em}
+.brand .who{font-size:12px;color:var(--muted);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav.tabs{display:flex;gap:4px;margin-top:8px}
+nav.tabs button{flex:1;border:0;background:none;font:inherit;font-weight:600;color:var(--muted);padding:9px 4px 10px;border-bottom:3px solid transparent;cursor:pointer}
+nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px;display:grid;gap:10px}
+section.card h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+section.card h2 .sum{font-family:var(--mono);font-size:14px;color:var(--ink);text-transform:none;letter-spacing:0}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input.num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+input.auto{background:var(--accent-soft)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btn{font:inherit;font-weight:600;border-radius:9px;padding:10px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.ghost{border-style:dashed;color:var(--accent);background:none}
+.btn.small{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.icon-btn{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;padding:4px 6px;cursor:pointer}
+.list{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.item .sub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:12.5px;border:0;background:var(--surface);color:var(--muted);padding:6px 9px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.adds{display:flex;flex-wrap:wrap;gap:8px}
+/* scontrino */
+.receipt{background:var(--paper);border:1px dashed var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;font-family:var(--mono);font-size:14px}
+.receipt .line{display:grid;grid-template-columns:minmax(0,1fr) 120px auto;gap:8px;align-items:center}
+.receipt .line input{font-family:var(--mono)}
+.receipt .tot{border-top:1px dashed var(--line);padding-top:8px;display:flex;justify-content:space-between;font-weight:600}
+.receipt .meta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ocr-state{font-family:var(--font);font-size:13px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--ink)}
+.ocr-state.bad{background:var(--bad-soft)} .ocr-state.ok{background:var(--ok-soft)}
+.thumb{max-height:160px;border-radius:8px;border:1px solid var(--line);justify-self:start}
+/* riepilogo */
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px}
+.kv .v{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.kv .strong{font-weight:700}
+.kv hr{grid-column:1/-1;border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+.alerts{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.alerts li{font-size:13.5px;padding:8px 10px;border-radius:8px;border-left:4px solid var(--warn);background:var(--warn-soft)}
+.alerts li.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.alerts li.ok{border-left-color:var(--ok);background:var(--ok-soft)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.bar .tot{flex:1;min-width:0}
+.bar .tot b{font-family:var(--mono);font-size:20px;display:block}
+.bar .tot span{font-size:12px;color:var(--muted)}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)} .chip.warn{background:var(--warn-soft);color:var(--warn)} .chip.bad{background:var(--bad-soft);color:var(--bad)}
+/* archivio */
+.month{margin-top:16px}
+.month h3{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.month h3 small{font-family:var(--mono);font-weight:400;color:var(--muted);font-size:12.5px}
+.night{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-top:6px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
+.night .d{font-weight:600}
+.night .d small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.night .m{font-family:var(--mono);font-size:13px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.night .v{font-family:var(--mono);font-weight:600;text-align:right}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.toolbar select{width:auto}
+.empty{padding:24px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;margin-top:14px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw}
+.banner{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13.5px;background:var(--warn-soft);border:1px solid var(--line)}
+@media (max-width:420px){.item{grid-template-columns:minmax(0,1fr) 84px auto}.receipt .line{grid-template-columns:minmax(0,1fr) 100px auto}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{padding-block:0 40px}
+table.t{border-collapse:collapse;width:100%;font-size:13.5px}
+table.t th,table.t td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.t td.n,table.t th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+table.t tfoot td{font-weight:700}
+.scroll{overflow-x:auto;margin-top:8px}
+.quick{display:flex;flex-wrap:wrap;gap:8px}
+.mv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-top:6px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit}
+.mv .a{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv .b{font-size:12.5px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv .v{font-family:var(--mono);font-weight:600;text-align:right}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat span{font-size:12px;color:var(--muted);display:block}
+.stat b{font-family:var(--mono);font-size:19px}
+.stat.warn b{color:var(--warn)} .stat.bad b{color:var(--bad)}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Amministrazione</h1><div class="who-wrap"><div class="who" id="who"></div><a class="linkbtn" href="index.html">Chiusure</a></div></div>
+    <nav class="tabs" role="tablist">
+      <button id="tab-nuovo" role="tab" aria-selected="true">Registra</button>
+      <button id="tab-elenco" role="tab" aria-selected="false">Movimenti</button>
+      <button id="tab-riep" role="tab" aria-selected="false">Riepilogo</button>
+    </nav>
+  </header>
+  <div id="offline" class="banner" hidden></div>
+
+  <main id="view-nuovo">
+    <section class="card">
+      <h2>Spese ricorrenti</h2>
+      <div class="quick" id="quick"></div>
+      <p class="hint">Precompilano i campi copiando l'ultima spesa dello stesso tipo: controllali prima di salvare.</p>
+    </section>
+    <section class="card" id="sec-doc">
+      <h2>Documento <span id="edit-chip" class="chip">nuovo</span></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="btn-foto">Fotografa o carica la fattura</button>
+        <input type="file" id="f-file" accept="image/*,application/pdf" hidden>
+      </div>
+      <div id="ocr" class="ocr-state" hidden></div>
+      <div id="allegato" class="hint"></div>
+      <div class="row2">
+        <label class="f">Tipo<select id="f-tipo">
+          <option value="fattura">Fattura o ricevuta</option>
+          <option value="spesa">Spesa senza fattura</option>
+          <option value="rimborso_socio">Rimborso a un socio</option>
+          <option value="entrata">Entrata straordinaria</option>
+        </select></label>
+        <label class="f">Data documento<input type="date" id="f-data"></label>
+      </div>
+      <label class="f">Fornitore o beneficiario<input id="f-contro" list="dl-contro" placeholder="es. Del Frate srl"></label>
+      <div class="row2">
+        <label class="f">Categoria<select id="f-cat"></select></label>
+        <label class="f">Mese di competenza<input type="month" id="f-comp"></label>
+      </div>
+      <label class="f">Descrizione<input id="f-descr" placeholder="es. fornitura bevande settimana 47"></label>
+      <div class="row3">
+        <label class="f">Importo totale (€)<input class="num" inputmode="decimal" id="f-imp" placeholder="0"></label>
+        <label class="f">di cui IVA (€)<input class="num" inputmode="decimal" id="f-iva" placeholder="0"></label>
+        <label class="f">N. documento<input id="f-num"></label>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Pagamento</h2>
+      <div class="row2">
+        <label class="f">Stato<select id="f-stato"><option value="da_pagare">Da pagare</option><option value="pagato">Pagato</option></select></label>
+        <label class="f" id="w-scad">Scadenza<input type="date" id="f-scad"></label>
+      </div>
+      <div class="row2" id="w-pag">
+        <label class="f">Pagato con<select id="f-metodo">
+          <option value="conto">Conto Baronato (bonifico)</option>
+          <option value="carta">Carta Baronato</option>
+          <option value="cassa">Contanti della cassa</option>
+          <option value="socio">Anticipato da un socio</option>
+          <option value="altro">Altro</option>
+        </select></label>
+        <label class="f">Data pagamento<input type="date" id="f-datapag"></label>
+      </div>
+      <div class="row2" id="w-socio" hidden>
+        <label class="f">Socio che ha anticipato<input id="f-socio" list="dl-soci"></label>
+        <label class="f">Già restituito al socio?<select id="f-restituito"><option value="no">No, è un debito</option><option value="si">Sì</option></select></label>
+      </div>
+      <label class="f">Note<textarea id="f-note" rows="2"></textarea></label>
+      <ul class="alerts" id="alerts"></ul>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="btn-salva">Salva</button>
+        <button class="btn" id="btn-nuovo">Nuovo</button>
+        <button class="btn" id="btn-elimina" hidden>Elimina</button>
+      </div>
+    </section>
+  </main>
+
+  <main id="view-elenco" hidden>
+    <div class="toolbar">
+      <select id="el-mese" aria-label="Mese"></select>
+      <select id="el-filtro" aria-label="Filtro">
+        <option value="tutti">Tutti</option>
+        <option value="da_pagare">Da pagare</option>
+        <option value="scaduti">Scaduti</option>
+        <option value="soci">Debiti verso soci</option>
+      </select>
+      <button class="btn small" id="btn-csv">Scarica CSV</button>
+    </div>
+    <div id="el-list"><div class="empty">Fatture e pagamenti registrati compariranno qui.</div></div>
+  </main>
+
+  <main id="view-riep" hidden>
+    <div class="toolbar"><select id="ri-anno" aria-label="Anno"></select></div>
+    <div class="stats" id="stats"></div>
+    <section class="card"><h2>Uscite per categoria e mese (competenza)</h2><div class="scroll" id="pivot"></div></section>
+    <section class="card"><h2>Debiti verso soci</h2><div class="scroll" id="soci"></div>
+      <p class="hint">Solo le spese registrate qui come anticipate da un socio. Gli anticipi segnati nelle chiusure serali e nel registro storico sono a parte: li unisco io nel cruscotto.</p></section>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+<datalist id="dl-contro"></datalist><datalist id="dl-soci"></datalist>
+
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const CATEGORIE=["Beverage e consumabili","Affitto locale","Utenze","Magazzino","DJ / service / artisti","Staff (compensi)","Pulizie","Attrezzature e manutenzione","Allestimento","Grafica e comunicazione","Costumi","Amministrazione","Tessere / affiliazione ARCI","Tasse e contributi","Rimborsi a soci","Altro / da classificare"];
+// Nessun nome nel codice (il repository è pubblico): fornitori e soci si imparano dai movimenti salvati.
+const CONTROPARTI=[];
+const SOCI=[];
+const RICORRENTI=[
+  {lab:"Affitto locale",tipo:"fattura",cat:"Affitto locale",descr:"Affitto locale",metodo:"conto"},
+  {lab:"Magazzino",tipo:"spesa",cat:"Magazzino",descr:"Affitto magazzino",metodo:"cassa"},
+  {lab:"Grafica",tipo:"spesa",cat:"Grafica e comunicazione",descr:"Grafica mensile",metodo:"socio"},
+  {lab:"Bevande",tipo:"fattura",cat:"Beverage e consumabili",descr:"Fornitura bevande",metodo:"conto"},
+  {lab:"Utenza",tipo:"fattura",cat:"Utenze",descr:"Bolletta",metodo:"conto"}
+];
+const MESI=["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+const fmt=n=>(Number.isFinite(n)?n:0).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=n=>Math.round((n||0)*100)/100;
+function num(v){ if(v==null) return 0; if(typeof v==="number") return v; let t=String(v).trim().replace(/\s|€/g,""); if(!t) return 0; if(/,\d{1,2}$/.test(t)) t=t.replace(/\./g,"").replace(",","."); else t=t.replace(/,/g,""); const n=parseFloat(t); return Number.isFinite(n)?n:0; }
+function h(tag,attrs,...kids){ const e=document.createElement(tag); if(attrs) for(const[k,v] of Object.entries(attrs)){ if(v==null||v===false) continue; if(k==="text") e.textContent=v; else if(k.startsWith("on")) e.addEventListener(k.slice(2),v); else if(k==="class") e.className=v; else e.setAttribute(k,v===true?"":v); } for(const k of kids.flat()) if(k!=null) e.append(k.nodeType?k:document.createTextNode(String(k))); return e; }
+function toast(m){ const t=$("toast"); t.textContent=m; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,3500); }
+const today=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const itDate=s=>s?s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(2,4):"";
+
+const B=window.Baronato; const me=B.auth.get(); if(!me||me.ruolo!=="admin"){ location.replace("index.html"); }
+const MOV=new Map(); let editId=null, editDoc=null, pendingFile=null, allegato=null;
+
+$("f-cat").replaceChildren(...CATEGORIE.map(c=>h("option",{value:c,text:c})));
+function fillLists(){ const cs=new Set(CONTROPARTI), ss=new Set(SOCI); MOV.forEach(m=>{ if(m.controparte) cs.add(m.controparte); if(m.socio) ss.add(m.socio); });
+  $("dl-contro").replaceChildren(...[...cs].sort().map(x=>h("option",{value:x}))); $("dl-soci").replaceChildren(...[...ss].sort().map(x=>h("option",{value:x}))); }
+$("quick").replaceChildren(...RICORRENTI.map(r=>h("button",{class:"btn small",type:"button",text:r.lab,onclick:()=>{ resetForm();
+  // riprende fornitore, importo e socio dall'ultimo movimento della stessa categoria
+  const last=[...MOV.values()].filter(m=>m.categoria===r.cat).sort((x,y)=>(y.data||"").localeCompare(x.data||""))[0]||{};
+  setForm({tipo:r.tipo,controparte:last.controparte||"",categoria:r.cat,descrizione:last.descrizione||r.descr,importo:last.importo??"",metodo:last.metodo||r.metodo,socio:last.socio||"",competenza:today().slice(0,7),stato:(last.metodo||r.metodo)==="conto"?"da_pagare":"pagato"});
+  toast(last.importo!=null?"Precompilato come l'ultima volta: controlla importo e date.":"Precompilato: inserisci fornitore e importo."); }})));
+
+function form(){ return { tipo:$("f-tipo").value, data:$("f-data").value, controparte:$("f-contro").value.trim(), categoria:$("f-cat").value, competenza:$("f-comp").value,
+  descrizione:$("f-descr").value.trim(), importo:r2(num($("f-imp").value)), iva:String($("f-iva").value).trim()===""?null:r2(num($("f-iva").value)), numero:$("f-num").value.trim(),
+  stato:$("f-stato").value, scadenza:$("f-scad").value||null, metodo:$("f-metodo").value, dataPagamento:$("f-datapag").value||null,
+  socio:$("f-metodo").value==="socio"?$("f-socio").value.trim():null, restituito:$("f-metodo").value==="socio"?$("f-restituito").value==="si":null, note:$("f-note").value.trim() }; }
+function setForm(m){ const s=(id,v)=>{ if(v!==undefined) $(id).value=v==null?"":v; };
+  s("f-tipo",m.tipo); s("f-data",m.data); s("f-contro",m.controparte); if(m.categoria) $("f-cat").value=m.categoria; s("f-comp",m.competenza); s("f-descr",m.descrizione);
+  s("f-imp",m.importo==null||m.importo===""?"":String(m.importo).replace(".",",")); s("f-iva",m.iva==null?"":String(m.iva).replace(".",",")); s("f-num",m.numero);
+  s("f-stato",m.stato); s("f-scad",m.scadenza); s("f-metodo",m.metodo); s("f-datapag",m.dataPagamento); s("f-socio",m.socio); if(m.restituito!=null) $("f-restituito").value=m.restituito?"si":"no"; s("f-note",m.note); sync(); }
+function resetForm(){ editId=null; editDoc=null; pendingFile=null; allegato=null; ["f-contro","f-descr","f-imp","f-iva","f-num","f-scad","f-datapag","f-socio","f-note"].forEach(i=>$(i).value="");
+  $("f-tipo").value="fattura"; $("f-data").value=today(); $("f-comp").value=today().slice(0,7); $("f-cat").value=CATEGORIE[0]; $("f-stato").value="da_pagare"; $("f-metodo").value="conto"; $("f-restituito").value="no";
+  $("ocr").hidden=true; $("allegato").textContent=""; sync(); }
+function checks(m){ const a=[];
+  if(!m.data) a.push({l:"bad",t:"Manca la data del documento."});
+  if(!m.importo) a.push({l:"bad",t:"Manca l'importo."});
+  if(!m.controparte) a.push({l:"warn",t:"Manca il fornitore o beneficiario."});
+  if(m.stato==="da_pagare" && !m.scadenza) a.push({l:"warn",t:"Indica una scadenza, così compare tra i pagamenti in arrivo."});
+  if(m.stato==="pagato" && !m.dataPagamento) a.push({l:"warn",t:"Indica la data del pagamento."});
+  if(m.metodo==="socio" && m.stato==="pagato" && !m.socio) a.push({l:"bad",t:"Indica quale socio ha anticipato la spesa."});
+  if(m.tipo==="fattura" && !m.numero && !pendingFile && !allegato) a.push({l:"warn",t:"Fattura senza numero né allegato: sarà difficile ritrovarla."});
+  if(m.iva!=null && m.iva>m.importo) a.push({l:"bad",t:"L'IVA è più alta del totale."});
+  if(m.numero && m.controparte){ for(const [id,x] of MOV) if(id!==editId && x.numero===m.numero && x.controparte===m.controparte) { a.push({l:"bad",t:"Esiste già un documento n. "+m.numero+" di "+m.controparte+": forse è un doppione."}); break; } }
+  return a; }
+function sync(){ const m=form(); $("w-pag").hidden=m.stato!=="pagato"; $("w-socio").hidden=!(m.stato==="pagato"&&m.metodo==="socio");
+  $("alerts").replaceChildren(...checks(m).map(x=>h("li",{class:x.l==="warn"?null:x.l,text:x.t})));
+  $("edit-chip").textContent=editId?"modifica":"nuovo"; $("edit-chip").className="chip"+(editId?" warn":""); $("btn-elimina").hidden=!editId; }
+document.querySelectorAll("#view-nuovo input,#view-nuovo select,#view-nuovo textarea").forEach(e=>e.addEventListener(e.tagName==="SELECT"?"change":"input",sync));
+
+/* lettura fattura */
+$("btn-foto").onclick=()=>$("f-file").click();
+function parseInvoice(t){
+  const out={}; const txt=String(t||""); const L=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const eu=s=>{ const m=String(s).match(/(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})(?!\d)/g); return m? m.map(x=>Number(x.replace(/\./g,"").replace(",","."))):[]; };
+  for(let i=0;i<L.length;i++){ if(/totale\s*(documento|fattura|da\s*pagare|bolletta|a\s*pagare)?/i.test(L[i])){ const v=eu(L[i]).concat(eu(L[i+1]||"")); if(v.length){ const mx=Math.max(...v); if(!out.totale||mx>out.totale) out.totale=mx; } } }
+  const d=txt.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})/); if(d) out.data=d[3]+"-"+d[2].padStart(2,"0")+"-"+d[1].padStart(2,"0");
+  const n=txt.match(/(?:fattura|documento|doc\.?)\s*(?:n\.?|nr\.?|numero)?\s*[:°º]?\s*([A-Z0-9\/-]{2,20})/i); if(n && /\d/.test(n[1])) out.numero=n[1];
+  const iva=txt.match(/(?:totale\s*)?iva[^\n\d]{0,20}(\d{1,3}(?:\.\d{3})*,\d{2})/i); if(iva) out.iva=Number(iva[1].replace(/\./g,"").replace(",","."));
+  const sc=txt.match(/scadenza[^\n\d]{0,30}(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})/i); if(sc) out.scadenza=sc[3]+"-"+sc[2].padStart(2,"0")+"-"+sc[1].padStart(2,"0");
+  for(const c of [...new Set([...MOV.values()].map(m=>m.controparte).filter(Boolean))]){ const k=c.toLowerCase().split(" ")[0]; if(k.length>3 && txt.toLowerCase().includes(k)) { out.fornitore=c; break; } }
+  if(/enel|acea|eni|hera|a2a|iren|edison|sorgenia|tim|vodafone|fastweb|iliad|wind/i.test(txt)) out.categoria="Utenze";
+  return out;
+}
+function readAsDataUrl(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f); }); }
+async function shrink(f){ if(!f.type.startsWith("image/")) return readAsDataUrl(f);
+  const u=URL.createObjectURL(f); const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=u; });
+  const s=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight)); const cv=document.createElement("canvas"); cv.width=Math.round(im.naturalWidth*s); cv.height=Math.round(im.naturalHeight*s);
+  cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height); URL.revokeObjectURL(u); return cv.toDataURL("image/jpeg",0.85); }
+$("f-file").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
+  if(f.size>20e6){ toast("File troppo grande (massimo 20 MB)."); return; }
+  pendingFile={nome:f.name,dataUrl:await shrink(f)}; $("allegato").textContent="Allegato pronto: "+f.name+" (si carica al salvataggio)";
+  if(!f.type.startsWith("image/")){ sync(); return; }
+  const o=$("ocr"); o.hidden=false; o.className="ocr-state"; o.textContent="Sto leggendo il documento… (5-20 secondi)";
+  try{ const r=await B.call("ocr",{image:pendingFile.dataUrl}); const p=parseInvoice(r.text);
+    const found=Object.keys(p).length;
+    setForm({controparte:p.fornitore||undefined,data:p.data,numero:p.numero,importo:p.totale,iva:p.iva,scadenza:p.scadenza,categoria:p.categoria,competenza:p.data?p.data.slice(0,7):undefined});
+    o.className="ocr-state "+(found>=2?"ok":"bad"); o.textContent=found? "Ho precompilato "+found+" campi leggendo il documento: controllali tutti, la lettura delle fatture è approssimativa." : "Non ho trovato dati utili nel documento: compila a mano.";
+  }catch(err){ o.className="ocr-state bad"; o.textContent="Lettura non riuscita: compila a mano."; }
+  sync(); };
+
+$("btn-salva").onclick=async()=>{
+  const m=form(); const bad=checks(m).filter(x=>x.l==="bad"); if(bad.length){ toast(bad[0].t); return; }
+  $("btn-salva").disabled=true; $("btn-salva").textContent="Salvataggio…";
+  try{
+    const id=editId||("m_"+(m.data||today())+"_"+Date.now().toString(36));
+    const doc=Object.assign({},m,{id,allegato:allegato||null,creatoIl:editDoc&&editDoc.creatoIl||new Date().toISOString(),creatoDa:editDoc&&editDoc.creatoDa||null});
+    const r=await B.call("saveMovimento",{doc,allegato:pendingFile});
+    MOV.set(id,r.doc); fillLists(); toast(editId?"Modifiche salvate.":"Registrato."); resetForm();
+  }catch(e){ toast(e.code==="offline"?"Serve la connessione per salvare.":"Salvataggio non riuscito: "+e.message); }
+  finally{ $("btn-salva").disabled=false; $("btn-salva").textContent="Salva"; }
+};
+$("btn-nuovo").onclick=resetForm;
+let delArmed=false;
+$("btn-elimina").onclick=async()=>{ if(!editId) return; if(!delArmed){ delArmed=true; $("btn-elimina").textContent="Premi ancora per eliminare"; setTimeout(()=>{delArmed=false;$("btn-elimina").textContent="Elimina";},4000); return; }
+  delArmed=false; $("btn-elimina").textContent="Elimina"; try{ await B.call("deleteMovimento",{id:editId}); MOV.delete(editId); toast("Eliminato."); resetForm(); }catch(e){ toast("Eliminazione non riuscita."); } };
+function openMov(id){ const m=MOV.get(id); if(!m) return; resetForm(); editId=id; editDoc=m; allegato=m.allegato||null; setForm(m);
+  if(allegato && /^https:\/\//.test(allegato.url||"")){ const a=$("allegato"); a.replaceChildren("Allegato: ", h("a",{href:allegato.url,target:"_blank",rel:"noopener",text:allegato.nome||"apri"})); }
+  showTab("nuovo"); window.scrollTo(0,0); }
+
+/* elenco */
+const signed=m=>m.tipo==="entrata"?m.importo:-m.importo;
+function renderElenco(){
+  const all=[...MOV.entries()].map(([id,m])=>Object.assign({id},m)).sort((a,b)=>(b.data||"").localeCompare(a.data||""));
+  const mesi=[...new Set(all.map(m=>(m.data||"").slice(0,7)).filter(Boolean))];
+  const sel=$("el-mese"), cur=sel.value; sel.replaceChildren(h("option",{value:"",text:"Tutti i mesi"}),...mesi.map(x=>h("option",{value:x,text:MESI[+x.slice(5)-1]+" "+x.slice(0,4)}))); if([...sel.options].some(o=>o.value===cur)) sel.value=cur;
+  const f=$("el-filtro").value, mese=sel.value, td=today();
+  let rows=all.filter(m=>!mese||(m.data||"").startsWith(mese));
+  if(f==="da_pagare") rows=rows.filter(m=>m.stato==="da_pagare");
+  if(f==="scaduti") rows=rows.filter(m=>m.stato==="da_pagare"&&m.scadenza&&m.scadenza<td);
+  if(f==="soci") rows=rows.filter(m=>m.metodo==="socio"&&m.stato==="pagato"&&!m.restituito);
+  const box=$("el-list");
+  if(!rows.length){ box.replaceChildren(h("div",{class:"empty",text:all.length?"Nessun movimento con questo filtro.":"Fatture e pagamenti registrati compariranno qui."})); return; }
+  const tot=r2(rows.reduce((a,m)=>a+signed(m),0));
+  box.replaceChildren(h("p",{class:"hint",style:"margin-top:12px",text:rows.length+" movimenti · saldo "+fmt(tot)+" €"}),...rows.map(m=>{
+    const scad=m.stato==="da_pagare"&&m.scadenza&&m.scadenza<td;
+    const chip=m.stato==="da_pagare"?h("span",{class:"chip "+(scad?"bad":"warn"),text:scad?"scaduta":"da pagare"}):(m.metodo==="socio"&&!m.restituito?h("span",{class:"chip warn",text:"debito socio"}):h("span",{class:"chip ok",text:"pagato"}));
+    return h("button",{class:"mv",type:"button",onclick:()=>openMov(m.id)},
+      h("div",{class:"a",text:(m.controparte||"—")+(m.descrizione?" · "+m.descrizione:"")}),h("div",{class:"v",text:(m.tipo==="entrata"?"+":"")+fmt(m.importo)}),
+      h("div",{class:"b",text:itDate(m.data)+" · "+(m.categoria||"")+(m.scadenza&&m.stato==="da_pagare"?" · scade "+itDate(m.scadenza):"")}),chip); }));
+}
+$("el-mese").onchange=renderElenco; $("el-filtro").onchange=renderElenco;
+
+/* riepilogo */
+function renderRiep(){
+  const all=[...MOV.values()]; const anni=[...new Set(all.map(m=>(m.competenza||m.data||"").slice(0,4)).filter(Boolean))].sort().reverse();
+  const sel=$("ri-anno"), cur=sel.value; sel.replaceChildren(...(anni.length?anni:[today().slice(0,4)]).map(a=>h("option",{value:a,text:a}))); if(anni.includes(cur)) sel.value=cur;
+  const anno=sel.value, td=today();
+  const usc=all.filter(m=>m.tipo!=="entrata"&&(m.competenza||m.data||"").startsWith(anno));
+  const daPag=all.filter(m=>m.stato==="da_pagare"), scad=daPag.filter(m=>m.scadenza&&m.scadenza<td);
+  const soci=all.filter(m=>m.metodo==="socio"&&m.stato==="pagato"&&!m.restituito);
+  const st=(lab,v,cls)=>h("div",{class:"stat "+(cls||"")},h("span",{text:lab}),h("b",{text:fmt(v)}));
+  $("stats").replaceChildren(st("Uscite "+anno,r2(usc.reduce((a,m)=>a+m.importo,0))),st("Da pagare",r2(daPag.reduce((a,m)=>a+m.importo,0)),daPag.length?"warn":""),st("di cui scadute",r2(scad.reduce((a,m)=>a+m.importo,0)),scad.length?"bad":""),st("Debiti verso soci",r2(soci.reduce((a,m)=>a+m.importo,0)),soci.length?"warn":""));
+  const cats=[...new Set(usc.map(m=>m.categoria))].sort(); const months=[...Array(12).keys()];
+  const cell=(c,mi)=>r2(usc.filter(m=>m.categoria===c&&+((m.competenza||m.data).slice(5,7))===mi+1).reduce((a,m)=>a+m.importo,0));
+  if(!cats.length) $("pivot").replaceChildren(h("p",{class:"hint",text:"Nessuna uscita registrata per il "+anno+"."}));
+  else $("pivot").replaceChildren(h("table",{class:"t"},h("thead",null,h("tr",null,h("th",{text:"Categoria"}),...months.map(i=>h("th",{class:"n",text:MESI[i]})),h("th",{class:"n",text:"Totale"}))),
+    h("tbody",null,...cats.map(c=>h("tr",null,h("td",{text:c}),...months.map(i=>{const v=cell(c,i);return h("td",{class:"n",text:v?fmt(v):""});}),h("td",{class:"n",text:fmt(r2(months.reduce((a,i)=>a+cell(c,i),0)))})))),
+    h("tfoot",null,h("tr",null,h("td",{text:"Totale"}),...months.map(i=>{const v=r2(cats.reduce((a,c)=>a+cell(c,i),0));return h("td",{class:"n",text:v?fmt(v):""});}),h("td",{class:"n",text:fmt(r2(usc.reduce((a,m)=>a+m.importo,0)))})))));
+  const bySocio=new Map(); soci.forEach(m=>bySocio.set(m.socio||"?",r2((bySocio.get(m.socio||"?")||0)+m.importo)));
+  $("soci").replaceChildren(bySocio.size? h("table",{class:"t"},h("tbody",null,...[...bySocio].map(([s,v])=>h("tr",null,h("td",{text:s}),h("td",{class:"n",text:fmt(v)}))))) : h("p",{class:"hint",text:"Nessun anticipo da restituire registrato qui."}));
+}
+$("ri-anno").onchange=renderRiep;
+
+async function exportCsv(){
+  const cols=["data","tipo","controparte","categoria","competenza","descrizione","importo","iva","numero","stato","scadenza","metodo","data_pagamento","socio","restituito","note"];
+  const c=v=>{ if(v==null) return ""; const s=typeof v==="number"?String(v).replace(".",","):String(v); return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  const rows=[...MOV.values()].sort((a,b)=>(a.data||"").localeCompare(b.data||"")).map(m=>[m.data,m.tipo,m.controparte,m.categoria,m.competenza,m.descrizione,m.importo,m.iva,m.numero,m.stato,m.scadenza,m.metodo,m.dataPagamento,m.socio,m.restituito==null?"":m.restituito?"sì":"no",m.note].map(c).join(";"));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+cols.join(";")+"\n"+rows.join("\n")],{type:"text/csv"})); a.download="movimenti_baronato.csv"; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); }
+$("btn-csv").onclick=exportCsv;
+
+function showTab(t){ ["nuovo","elenco","riep"].forEach(x=>{ $("view-"+x).hidden=x!==t; $("tab-"+x).setAttribute("aria-selected",String(x===t)); }); if(t==="elenco") renderElenco(); if(t==="riep") renderRiep(); }
+$("tab-nuovo").onclick=()=>showTab("nuovo"); $("tab-elenco").onclick=()=>showTab("elenco"); $("tab-riep").onclick=()=>showTab("riep");
+
+resetForm();
+$("who").textContent=me?me.nome+" · admin":"";
+$("btn-foto").textContent="Fotografa o carica la fattura";
+async function loadMov(){ try{ const r=await B.call("listMovimenti"); MOV.clear(); r.movimenti.forEach(m=>m&&m.id&&MOV.set(m.id,m)); fillLists(); sync();
+  if(!$("view-elenco").hidden) renderElenco(); if(!$("view-riep").hidden) renderRiep(); }
+  catch(e){ const o=$("offline"); o.textContent=e.code==="offline"?"Sei offline: l'elenco non è aggiornato.":"Non riesco a leggere i movimenti: "+e.message; o.hidden=false; } }
+window.addEventListener("baronato-logout",()=>location.replace("index.html"));
+if(me&&me.ruolo==="admin") loadMov();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+
+</body>
+</html>
