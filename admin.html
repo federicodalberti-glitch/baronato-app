@@ -3,32 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#2a49c0">
+<meta name="theme-color" content="#4a0806">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Amministrazione Baronato</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Limelight&display=swap">
 <style>
 html{-webkit-text-size-adjust:100%}body{margin:0}:root{padding-top:env(safe-area-inset-top,0px)}
 .who-wrap{display:flex;gap:8px;align-items:center;min-width:0}.linkbtn{border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 0;text-decoration:none}
 /* Layout: una colonna da telefono, sezioni in ordine di chiusura cassa, barra totale fissa in basso. */
 :root{
-  --bg:#f3f4f7; --surface:#ffffff; --paper:#fffdf5; --ink:#151922; --muted:#5a6271; --line:#d9dde5;
-  --accent:#2a49c0; --accent-ink:#ffffff; --accent-soft:#e6ebfb;
-  --ok:#1b7647; --ok-soft:#e3f3ea; --warn:#9a5c05; --warn-soft:#fbefd9; --bad:#b0261c; --bad-soft:#fbe5e3;
+  /* Tema "teatro": sipario rosso, oro delle lampadine, legno scuro, verde petrolio delle pareti. Scuro di proposito: si usa nel locale a luci basse. */
+  --bg:#140a07; --surface:#22110c; --paper:#2a1610; --ink:#f5e9d6; --muted:#c4a98c; --line:#4a2b1d;
+  --accent:#e4b450; --accent-ink:#1a0c07; --accent-soft:#3b2a12;
+  --curtain:#7d100b; --curtain-dark:#4a0806; --teal:#1d4f4b;
+  --ok:#72d0ad; --ok-soft:#11302a; --warn:#f2b84e; --warn-soft:#3a2810; --bad:#ff8373; --bad-soft:#43140f;
   --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --display:"Limelight","Didot","Bodoni 72",Georgia,serif;
+  color-scheme:dark;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0e1116; --surface:#161a21; --paper:#1b1f27; --ink:#e7eaf0; --muted:#9aa2b1; --line:#2a303b;
-  --accent:#86a0ff; --accent-ink:#0e1116; --accent-soft:#1f2741;
-  --ok:#53c48e; --ok-soft:#14291f; --warn:#e3a640; --warn-soft:#2d2312; --bad:#f2766b; --bad-soft:#301917; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0e1116; --surface:#161a21; --paper:#1b1f27; --ink:#e7eaf0; --muted:#9aa2b1; --line:#2a303b;
-  --accent:#86a0ff; --accent-ink:#0e1116; --accent-soft:#1f2741;
-  --ok:#53c48e; --ok-soft:#14291f; --warn:#e3a640; --warn-soft:#2d2312; --bad:#f2766b; --bad-soft:#301917; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
@@ -106,6 +102,32 @@ input.auto{background:var(--accent-soft)}
 .banner{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13.5px;background:var(--warn-soft);border:1px solid var(--line)}
 @media (max-width:420px){.item{grid-template-columns:minmax(0,1fr) 84px auto}.receipt .line{grid-template-columns:minmax(0,1fr) 100px auto}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* --- tema teatro --- */
+body{background:radial-gradient(120% 60% at 50% 0%,#3a140b 0%,var(--bg) 55%) fixed,var(--bg)}
+body::before{background:var(--curtain-dark)}
+header.top{background:linear-gradient(180deg,var(--curtain) 0%,var(--curtain-dark) 100%);border-bottom:0;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+header.top::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:7px;background:radial-gradient(circle at 7px 0,var(--curtain-dark) 6.5px,transparent 7px) 0 0/14px 7px repeat-x}
+.brand{padding-bottom:6px;position:relative}
+.brand::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:6px;background:radial-gradient(circle,#ffe6a3 0 1.6px,#e4b450 2.2px,transparent 3px) 0 0/16px 6px repeat-x;opacity:.9}
+.brand h1{font-family:var(--display);font-weight:400;font-size:clamp(18px,5.2vw,23px);white-space:nowrap;flex:none;letter-spacing:.02em;color:var(--accent);text-shadow:0 0 12px rgba(228,180,80,.35)}
+.brand .who{color:#f0d9bd}
+.linkbtn{color:#ffd98a!important}
+nav.tabs button{color:#e9cdb0}
+nav.tabs button[aria-selected="true"]{color:#ffe1a0;border-bottom-color:var(--accent)}
+section.card{background:linear-gradient(180deg,#26130d,var(--surface));border-color:var(--line);box-shadow:0 1px 0 rgba(228,180,80,.08) inset,0 8px 20px rgba(0,0,0,.25)}
+section.card h2{color:var(--accent);letter-spacing:.12em}
+input,select,textarea{background:#160b08;border-color:#55321f}
+input.auto{background:var(--accent-soft)}
+.btn{background:#2d1710;border-color:#5a3522}
+.btn.primary{background:linear-gradient(180deg,#f0c766,#d9a23c);border-color:#b8862c;color:var(--accent-ink);box-shadow:0 2px 10px rgba(228,180,80,.25)}
+.btn.ghost{border-color:#8a6630}
+.receipt{border-color:#7a5a2c}
+.bar{background:linear-gradient(180deg,#26120c,#1a0c08);border-top:2px solid #6e4a1e;box-shadow:0 -8px 20px rgba(0,0,0,.4)}
+.bar .tot b{color:#ffe1a0}
+.night{background:var(--surface)}
+.toast{background:#f5e9d6;color:#1a0c07}
+section.card.login h2{font-family:var(--display);font-weight:400;color:var(--accent);font-size:26px;letter-spacing:.02em;text-transform:none}
+#app-ver{color:#8f7559}
 </style>
 </head>
 <body>
