@@ -319,6 +319,9 @@ function loadDraft(){ try{ const x=JSON.parse(localStorage.getItem(DRAFT_KEY)||"
 
 /* ---------- calcoli ---------- */
 function posTot(p){ return r2(p.circuiti.reduce((a,c)=>a+num(c.importo),0)); }
+// "carta baro", "carta Baronato", "bancomat baronato"...: è la carta del conto, non un anticipo di qualcuno
+const IS_CARTA_BARONATO=/\b(carta|bancomat|pos|conto)\b.*\bbaro(nato)?\b|\bbaro(nato)?\b.*\b(carta|bancomat|conto)\b|^\s*carta\s*$/i;
+function metodoSpesa(x){ return x.pagatoDa==="anticipo" && IS_CARTA_BARONATO.test(String(x.chi||"")) ? "carta" : x.pagatoDa; }
 function prestitoRipreso(x){ const imp=num(x.importo); return x.ripreso==="tutto"? imp : x.ripreso==="parte"? Math.min(imp,num(x.importoRipreso)) : 0; }
 function compute(){
   const pos = S.nopos ? 0 : r2(S.pos.reduce((a,p)=>a+posTot(p),0));
@@ -328,9 +331,9 @@ function compute(){
   const pagatiCassa = r2(persone.filter(p=>p.pagato==="cassa").reduce((a,p)=>a+p.imp,0));
   const daPagare = r2(persone.filter(p=>p.pagato==="da_pagare").reduce((a,p)=>a+p.imp,0));
   const speseTot = r2(S.spese.reduce((a,s)=>a+num(s.importo),0));
-  const speseCassa = r2(S.spese.filter(s=>s.pagatoDa==="cassa").reduce((a,s)=>a+num(s.importo),0));
-  const speseCarta = r2(S.spese.filter(s=>s.pagatoDa==="carta").reduce((a,s)=>a+num(s.importo),0));
-  const speseAnticipate = r2(S.spese.filter(s=>s.pagatoDa==="anticipo").reduce((a,s)=>a+num(s.importo),0));
+  const speseCassa = r2(S.spese.filter(s=>metodoSpesa(s)==="cassa").reduce((a,s)=>a+num(s.importo),0));
+  const speseCarta = r2(S.spese.filter(s=>metodoSpesa(s)==="carta").reduce((a,s)=>a+num(s.importo),0));
+  const speseAnticipate = r2(S.spese.filter(s=>metodoSpesa(s)==="anticipo").reduce((a,s)=>a+num(s.importo),0));
   const movNetto = r2(S.movimenti.reduce((a,m)=>a+(m.verso==="entrata"?1:-1)*num(m.importo),0));
   const prestitiIn = r2((S.prestiti||[]).reduce((a,x)=>a+num(x.importo),0));
   const prestitiRipresi = r2((S.prestiti||[]).reduce((a,x)=>a+prestitoRipreso(x),0));
@@ -365,7 +368,7 @@ function openDebts(){
   INIZIALI.forEach(x=>{ get(x.nome).iniziale+=num(x.importo); });
   docs.forEach(d=>{
     (d.persone||[]).forEach(p=>{ if(p.pagato==="da_pagare" && p.nome) get(p.nome).compensi+=num(p.importo); });
-    (d.spese||[]).forEach(x=>{ if(x.pagatoDa==="anticipo" && x.chi) get(x.chi).anticipi+=num(x.importo); });
+    (d.spese||[]).forEach(x=>{ if(metodoSpesa(x)==="anticipo" && x.chi) get(x.chi).anticipi+=num(x.importo); });
     (d.prestiti||[]).forEach(x=>{ const r=num(x.importo)-num(x.ripresoEuro); if(x.nome && r>0.004) get(x.nome).fondo+=r; });
     (d.pagamentiDebiti||[]).forEach(x=>{ if(x.nome) get(x.nome).pagati+=num(x.importo); });
   });
@@ -520,7 +523,7 @@ function renderSpese(){
       h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:()=>{S.spese.splice(i,1);renderLists();changed();}}),
       h("div",{class:"sub"},
         seg([["cassa","Contanti dalla cassa"],["carta","Carta Baronato"],["anticipo","Di tasca mia / di altri"]],s.pagatoDa,v=>s.pagatoDa=v),
-        s.pagatoDa==="anticipo"? h("input",{value:s.chi||"",list:"dl-nomi",placeholder:"Chi l'ha pagata",style:"width:auto;flex:1;min-width:120px",oninput:e=>{s.chi=e.target.value;changed(false);}}):null)));
+        s.pagatoDa==="anticipo"? h("input",{value:s.chi||"",list:"dl-nomi",placeholder:"Chi l'ha pagata",style:"width:auto;flex:1;min-width:120px",oninput:e=>{s.chi=e.target.value;changed(false);},onchange:e=>{ if(metodoSpesa(s)==="carta"){ s.pagatoDa="carta"; s.chi=""; renderLists(); changed(); } }}):null)));
   });
 }
 function renderMov(){
@@ -613,7 +616,7 @@ function serialize(c,al){
     pos:S.nopos?[]:S.pos.map(p=>({circuiti:p.circuiti.map(x=>({nome:x.nome,importo:r2(num(x.importo))})),totale:posTot(p),totaleStampato:String(p.totaleStampato).trim()===""?null:r2(num(p.totaleStampato)),dataScontrino:p.dataScontrino||null,ora:p.ora||null,tml:p.tml||null,fotoId:p.fotoId||null,lettura:p.lettura?p.lettura.stato:null})),
     cash:r2(c.cash), libriPos:r2(c.libri), tessereN:Math.round(num(S.tessereN)), tessereEuro:r2(num(S.tessereE)),
     persone:S.persone.map(p=>({nome:String(p.nome).trim(),ruolo:p.ruolo,importo:r2(num(p.importo)),pagato:p.pagato,turno:p.ruolo==="staff"?(p.turno||"intero"):null})),
-    spese:S.spese.map(s=>({descrizione:String(s.descrizione).trim(),importo:r2(num(s.importo)),pagatoDa:s.pagatoDa,chi:s.pagatoDa==="anticipo"?String(s.chi||"").trim():null})),
+    spese:S.spese.map(s=>({descrizione:String(s.descrizione).trim(),importo:r2(num(s.importo)),pagatoDa:metodoSpesa(s),chi:metodoSpesa(s)==="anticipo"?String(s.chi||"").trim():null})),
     movimenti:S.movimenti.map(m=>({descrizione:String(m.descrizione).trim(),importo:r2(num(m.importo)),verso:m.verso})),
     prestiti:(S.prestiti||[]).filter(x=>String(x.nome).trim()||num(x.importo)).map(x=>({nome:String(x.nome).trim(),importo:r2(num(x.importo)),ripreso:x.ripreso,ripresoEuro:r2(prestitoRipreso(x))})),
     pagamentiDebiti:(S.pagamentiDebiti||[]).filter(x=>num(x.importo)>0).map(x=>({nome:String(x.nome).trim(),importo:r2(num(x.importo)),modo:x.modo==="altro"?"altro":"cassa"})),
@@ -653,7 +656,7 @@ function fromDoc(d){
   if(d.fonte==="storico" && d.posTotale!=null && !(d.pos&&d.pos.length)) s.pos=[Object.assign(newPos(),{circuiti:[{nome:"POS",importo:t(d.posTotale)}],totaleStampato:t(d.posScontrino)})];
   s.cash=d.cash==null?"":String(d.cash).replace(".",","); s.libri=t(d.libriPos); s.tessereN=t(d.tessereN); s.tessereE=t(d.tessereEuro);
   s.persone=(d.persone||[]).map(p=>({nome:p.nome||"",ruolo:p.ruolo||"staff",importo:p.importo==null?"":String(p.importo).replace(".",","),pagato:p.pagato||"cassa",turno:p.turno||"intero"}));
-  s.spese=(d.spese||[]).map(x=>({descrizione:x.descrizione||"",importo:t(x.importo),pagatoDa:x.pagatoDa||"cassa",chi:x.chi||""}));
+  s.spese=(d.spese||[]).map(x=>({descrizione:x.descrizione||"",importo:t(x.importo),pagatoDa:metodoSpesa(x)||"cassa",chi:metodoSpesa(x)==="anticipo"?(x.chi||""):""}));
   s.movimenti=(d.movimenti||[]).map(x=>({descrizione:x.descrizione||"",importo:t(x.importo),verso:x.verso||"uscita"}));
   s.prestiti=(d.prestiti||[]).map(x=>({nome:x.nome||"",importo:t(x.importo),ripreso:x.ripreso||"tutto",importoRipreso:x.ripreso==="parte"?t(x.ripresoEuro):""}));
   s.pagamentiDebiti=(d.pagamentiDebiti||[]).map(x=>({nome:x.nome||"",importo:t(x.importo),modo:x.modo||"cassa"}));

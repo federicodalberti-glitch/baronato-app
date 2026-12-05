@@ -7,7 +7,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
-  const VERSION = "10";
+  const VERSION = "11";
   const AUTH_KEY = "baronato-auth", QUEUE_KEY = "baronato-coda";
 
   async function call(action, payload, opts) {
