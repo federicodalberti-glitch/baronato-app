@@ -134,6 +134,37 @@ input.auto{background:var(--accent-soft)}
 .toast{background:#f5e9d6;color:#1a0c07}
 section.card.login h2{font-family:var(--display);font-weight:400;color:var(--accent);font-size:26px;letter-spacing:.02em;text-transform:none}
 #app-ver{color:#8f7559}
+/* --- v13: comodo da usare stanchi, al buio, con il pollice --- */
+input,select,textarea{font-size:16px}
+label.f{font-size:13.5px}
+.hint{font-size:13px}
+.btn{min-height:44px}
+.btn.small{min-height:44px;padding:8px 12px;font-size:14px}
+.icon-btn{min-width:44px;min-height:44px;font-size:24px;display:inline-flex;align-items:center;justify-content:center}
+.seg{display:flex;width:100%}
+.seg button{flex:1 1 auto;min-height:44px;font-size:14px;padding:8px 10px}
+.seglab{width:100%;font-size:12.5px;color:var(--muted);margin-top:2px}
+.qbtn{border:1px solid var(--line);background:none;color:var(--accent);border-radius:999px;font:inherit;font-weight:700;font-size:13px;width:26px;height:26px;margin-left:4px;cursor:pointer;vertical-align:middle;position:relative}
+.qbtn::after{content:"";position:absolute;inset:-9px}
+.help{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #8a6630;background:none;color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chips button small{font-weight:400;opacity:.75;margin-left:4px;font-size:12.5px}
+.blk{display:grid;gap:8px;padding-top:4px;border-top:1px dashed var(--line)}
+.blk h3{margin:0;font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
+.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.big3 div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.big3 span{display:block;font-size:12px;color:var(--muted)}
+.big3 b{display:block;font-family:var(--mono);font-size:18px;color:#ffe1a0;margin-top:2px}
+.big3 small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+details.more summary,details.tagli summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;display:flex;align-items:center}
+.tagli .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.toast{display:flex;align-items:center;gap:12px}
+.toast button{font:inherit;font-weight:700;border:0;background:none;color:#7d100b;min-height:36px;cursor:pointer;padding:4px 6px}
+#view-form.sent > section:not(#sec-inviata){display:none}
+#sent-text{white-space:pre-wrap;font-family:var(--mono);font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin:0}
+@media (max-width:360px){.big3{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -154,6 +185,8 @@ table.t tfoot td{font-weight:700}
 .stat span{font-size:12px;color:var(--muted);display:block}
 .stat b{font-family:var(--mono);font-size:19px}
 .stat.warn b{color:var(--warn)} .stat.bad b{color:var(--bad)}
+.debt .who{font-weight:600} .debt .det{font-size:12.5px;color:var(--muted)}
+nav.tabs button{padding-inline:2px}
 </style>
 
 <div class="wrap">
@@ -163,11 +196,17 @@ table.t tfoot td{font-weight:700}
       <button id="tab-nuovo" role="tab" aria-selected="true">Registra</button>
       <button id="tab-elenco" role="tab" aria-selected="false">Movimenti</button>
       <button id="tab-riep" role="tab" aria-selected="false">Riepilogo</button>
+      <button id="tab-debiti" role="tab" aria-selected="false">Debiti</button>
     </nav>
   </header>
   <div id="offline" class="banner" hidden></div>
 
   <main id="view-nuovo">
+    <section class="card" id="sec-scad" hidden>
+      <h2>Da pagare a breve</h2>
+      <p id="scad-text" style="margin:0"></p>
+      <button class="btn small" id="btn-scad" style="justify-self:start">Vedi l'elenco</button>
+    </section>
     <section class="card">
       <h2>Spese ricorrenti</h2>
       <div class="quick" id="quick"></div>
@@ -238,6 +277,7 @@ table.t tfoot td{font-weight:700}
       <select id="el-filtro" aria-label="Filtro">
         <option value="tutti">Tutti</option>
         <option value="da_pagare">Da pagare</option>
+        <option value="prossimi">In scadenza (7 giorni)</option>
         <option value="scaduti">Scaduti</option>
         <option value="soci">Debiti verso soci</option>
       </select>
@@ -250,8 +290,26 @@ table.t tfoot td{font-weight:700}
     <div class="toolbar"><select id="ri-anno" aria-label="Anno"></select></div>
     <div class="stats" id="stats"></div>
     <section class="card"><h2>Uscite per categoria e mese (competenza)</h2><div class="scroll" id="pivot"></div></section>
-    <section class="card"><h2>Debiti verso soci</h2><div class="scroll" id="soci"></div>
-      <p class="hint">Solo le spese registrate qui come anticipate da un socio. Gli anticipi segnati nelle chiusure serali e nel registro storico sono a parte: li unisco io nel cruscotto.</p></section>
+  </main>
+
+  <main id="view-debiti" hidden>
+    <div class="stats" id="deb-stats"></div>
+    <section class="card">
+      <h2>Verso lo staff <span class="sum" id="deb-staff-tot"></span></h2>
+      <p class="hint">Compensi non pagati, spese anticipate e soldi messi nel fondo, dalle chiusure serali. Se paghi qualcuno con un bonifico o fuori dalla cassa, segnalo qui.</p>
+      <div id="deb-staff" class="list"></div>
+    </section>
+    <section class="card">
+      <h2>Pagamenti segnati qui</h2>
+      <div id="deb-pag" class="list"></div>
+    </section>
+    <section class="card">
+      <h2>Saldi di partenza</h2>
+      <p class="hint">Quanto il Baronato doveva a ciascuno a una certa data. Da quel giorno l'app aggiorna i saldi con le chiusure; quelle precedenti non contano più per i debiti.</p>
+      <div id="deb-ini" class="list"></div>
+    </section>
+    <section class="card"><h2>Verso i soci</h2><div class="scroll" id="soci"></div>
+      <p class="hint">Spese registrate in questa pagina come anticipate da un socio e non ancora restituite.</p></section>
   </main>
 </div>
 <div class="toast" id="toast" hidden></div>
@@ -287,7 +345,14 @@ const B=window.Baronato; const me=B.auth.get(); if(!me||me.ruolo!=="admin"){ loc
 const MOV=new Map(); let editId=null, editDoc=null, pendingFile=null, allegato=null;
 
 $("f-cat").replaceChildren(...CATEGORIE.map(c=>h("option",{value:c,text:c})));
-function fillLists(){ const cs=new Set(CONTROPARTI), ss=new Set(SOCI); MOV.forEach(m=>{ if(m.controparte) cs.add(m.controparte); if(m.socio) ss.add(m.socio); });
+const addD=(iso,n)=>{ const [y,m,d]=iso.split("-").map(Number); const x=new Date(y,m-1,d); x.setDate(x.getDate()+n); return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); };
+function prossime(){ const td=today(), lim=addD(td,7); return [...MOV.values()].filter(m=>m.stato==="da_pagare" && m.scadenza && m.scadenza<=lim); }
+function renderScad(){ const l=prossime(), td=today(); $("sec-scad").hidden=!l.length; if(!l.length) return;
+  const sc=l.filter(m=>m.scadenza<td), tot=r2(l.reduce((a,m)=>a+m.importo,0));
+  $("scad-text").textContent=(l.length===1?"1 pagamento":l.length+" pagamenti")+" entro 7 giorni: "+fmt(tot)+" €"+(sc.length?" (di cui "+sc.length+" già "+(sc.length===1?"scaduto":"scaduti")+")":"")+".";
+  $("sec-scad").style.borderColor=sc.length?"var(--bad)":""; }
+$("btn-scad").onclick=()=>{ $("el-filtro").value="prossimi"; showTab("elenco"); };
+function fillLists(){ renderScad(); const cs=new Set(CONTROPARTI), ss=new Set(SOCI); MOV.forEach(m=>{ if(m.controparte) cs.add(m.controparte); if(m.socio) ss.add(m.socio); });
   $("dl-contro").replaceChildren(...[...cs].sort().map(x=>h("option",{value:x}))); $("dl-soci").replaceChildren(...[...ss].sort().map(x=>h("option",{value:x}))); }
 $("quick").replaceChildren(...RICORRENTI.map(r=>h("button",{class:"btn small",type:"button",text:r.lab,onclick:()=>{ resetForm();
   // riprende fornitore, importo e socio dall'ultimo movimento della stessa categoria
@@ -305,22 +370,24 @@ function setForm(m){ const s=(id,v)=>{ if(v!==undefined) $(id).value=v==null?"":
   s("f-stato",m.stato); s("f-scad",m.scadenza); s("f-metodo",m.metodo); s("f-datapag",m.dataPagamento); s("f-socio",m.socio); if(m.restituito!=null) $("f-restituito").value=m.restituito?"si":"no"; s("f-note",m.note); sync(); }
 function resetForm(){ editId=null; editDoc=null; pendingFile=null; allegato=null; ["f-contro","f-descr","f-imp","f-iva","f-num","f-scad","f-datapag","f-socio","f-note"].forEach(i=>$(i).value="");
   $("f-tipo").value="fattura"; $("f-data").value=today(); $("f-comp").value=today().slice(0,7); $("f-cat").value=CATEGORIE[0]; $("f-stato").value="da_pagare"; $("f-metodo").value="conto"; $("f-restituito").value="no";
-  $("ocr").hidden=true; $("allegato").textContent=""; sync(); }
+  $("ocr").hidden=true; $("allegato").textContent=""; attempted=false; touched.clear(); sync(); }
+let attempted=false; const touched=new Set(); // gli avvisi su un campo compaiono dopo averlo toccato, o dopo aver premuto Salva
 function checks(m){ const a=[];
-  if(!m.data) a.push({l:"bad",t:"Manca la data del documento."});
-  if(!m.importo) a.push({l:"bad",t:"Manca l'importo."});
-  if(!m.controparte) a.push({l:"warn",t:"Manca il fornitore o beneficiario."});
-  if(m.stato==="da_pagare" && !m.scadenza) a.push({l:"warn",t:"Indica una scadenza, così compare tra i pagamenti in arrivo."});
-  if(m.stato==="pagato" && !m.dataPagamento) a.push({l:"warn",t:"Indica la data del pagamento."});
-  if(m.metodo==="socio" && m.stato==="pagato" && !m.socio) a.push({l:"bad",t:"Indica quale socio ha anticipato la spesa."});
-  if(m.tipo==="fattura" && !m.numero && !pendingFile && !allegato) a.push({l:"warn",t:"Fattura senza numero né allegato: sarà difficile ritrovarla."});
+  if(!m.data) a.push({f:"f-data",l:"bad",t:"Manca la data del documento."});
+  if(!m.importo) a.push({f:"f-imp",l:"bad",t:"Manca l'importo."});
+  if(!m.controparte) a.push({f:"f-contro",l:"warn",t:"Manca il fornitore o beneficiario."});
+  if(m.stato==="da_pagare" && !m.scadenza) a.push({f:"f-scad",l:"warn",t:"Indica una scadenza, così compare tra i pagamenti in arrivo."});
+  if(m.stato==="pagato" && !m.dataPagamento) a.push({f:"f-datapag",l:"warn",t:"Indica la data del pagamento."});
+  if(m.metodo==="socio" && m.stato==="pagato" && !m.socio) a.push({f:"f-socio",l:"bad",t:"Indica quale socio ha anticipato la spesa."});
+  if(m.tipo==="fattura" && !m.numero && !pendingFile && !allegato) a.push({f:"f-num",l:"warn",t:"Fattura senza numero né allegato: sarà difficile ritrovarla."});
   if(m.iva!=null && m.iva>m.importo) a.push({l:"bad",t:"L'IVA è più alta del totale."});
   if(m.numero && m.controparte){ for(const [id,x] of MOV) if(id!==editId && x.numero===m.numero && x.controparte===m.controparte) { a.push({l:"bad",t:"Esiste già un documento n. "+m.numero+" di "+m.controparte+": forse è un doppione."}); break; } }
   return a; }
 function sync(){ const m=form(); $("w-pag").hidden=m.stato!=="pagato"; $("w-socio").hidden=!(m.stato==="pagato"&&m.metodo==="socio");
-  $("alerts").replaceChildren(...checks(m).map(x=>h("li",{class:x.l==="warn"?null:x.l,text:x.t})));
+  $("alerts").replaceChildren(...checks(m).filter(x=>attempted||!x.f||touched.has(x.f)).map(x=>h("li",{class:x.l==="warn"?null:x.l,text:x.t})));
   $("edit-chip").textContent=editId?"modifica":"nuovo"; $("edit-chip").className="chip"+(editId?" warn":""); $("btn-elimina").hidden=!editId; }
-document.querySelectorAll("#view-nuovo input,#view-nuovo select,#view-nuovo textarea").forEach(e=>e.addEventListener(e.tagName==="SELECT"?"change":"input",sync));
+document.querySelectorAll("#view-nuovo input,#view-nuovo select,#view-nuovo textarea").forEach(e=>{ e.addEventListener(e.tagName==="SELECT"?"change":"input",sync); e.addEventListener("change",()=>{ touched.add(e.id); sync(); }); });
+$("btn-salva").addEventListener("click",()=>{ attempted=true; sync(); });
 
 /* lettura fattura */
 $("btn-foto").onclick=()=>$("f-file").click();
@@ -370,7 +437,7 @@ $("btn-elimina").onclick=async()=>{ if(!editId) return; if(!delArmed){ delArmed=
   delArmed=false; $("btn-elimina").textContent="Elimina"; try{ await B.call("deleteMovimento",{id:editId}); MOV.delete(editId); toast("Eliminato."); resetForm(); }catch(e){ toast("Eliminazione non riuscita."); } };
 function openMov(id){ const m=MOV.get(id); if(!m) return; resetForm(); editId=id; editDoc=m; allegato=m.allegato||null; setForm(m);
   if(allegato && /^https:\/\//.test(allegato.url||"")){ const a=$("allegato"); a.replaceChildren("Allegato: ", h("a",{href:allegato.url,target:"_blank",rel:"noopener",text:allegato.nome||"apri"})); }
-  showTab("nuovo"); window.scrollTo(0,0); }
+  attempted=true; sync(); showTab("nuovo"); window.scrollTo(0,0); }
 
 /* elenco */
 const signed=m=>m.tipo==="entrata"?m.importo:-m.importo;
@@ -382,6 +449,7 @@ function renderElenco(){
   let rows=all.filter(m=>!mese||(m.data||"").startsWith(mese));
   if(f==="da_pagare") rows=rows.filter(m=>m.stato==="da_pagare");
   if(f==="scaduti") rows=rows.filter(m=>m.stato==="da_pagare"&&m.scadenza&&m.scadenza<td);
+  if(f==="prossimi"){ const ids=new Set(prossime()); rows=rows.filter(m=>ids.has(MOV.get(m.id))).sort((a,b)=>a.scadenza.localeCompare(b.scadenza)); }
   if(f==="soci") rows=rows.filter(m=>m.metodo==="socio"&&m.stato==="pagato"&&!m.restituito);
   const box=$("el-list");
   if(!rows.length){ box.replaceChildren(h("div",{class:"empty",text:all.length?"Nessun movimento con questo filtro.":"Fatture e pagamenti registrati compariranno qui."})); return; }
@@ -411,8 +479,64 @@ function renderRiep(){
   else $("pivot").replaceChildren(h("table",{class:"t"},h("thead",null,h("tr",null,h("th",{text:"Categoria"}),...months.map(i=>h("th",{class:"n",text:MESI[i]})),h("th",{class:"n",text:"Totale"}))),
     h("tbody",null,...cats.map(c=>h("tr",null,h("td",{text:c}),...months.map(i=>{const v=cell(c,i);return h("td",{class:"n",text:v?fmt(v):""});}),h("td",{class:"n",text:fmt(r2(months.reduce((a,i)=>a+cell(c,i),0)))})))),
     h("tfoot",null,h("tr",null,h("td",{text:"Totale"}),...months.map(i=>{const v=r2(cats.reduce((a,c)=>a+cell(c,i),0));return h("td",{class:"n",text:v?fmt(v):""});}),h("td",{class:"n",text:fmt(r2(usc.reduce((a,m)=>a+m.importo,0)))})))));
-  const bySocio=new Map(); soci.forEach(m=>bySocio.set(m.socio||"?",r2((bySocio.get(m.socio||"?")||0)+m.importo)));
-  $("soci").replaceChildren(bySocio.size? h("table",{class:"t"},h("tbody",null,...[...bySocio].map(([s,v])=>h("tr",null,h("td",{text:s}),h("td",{class:"n",text:fmt(v)}))))) : h("p",{class:"hint",text:"Nessun anticipo da restituire registrato qui."}));
+}
+function sociDebts(){ const bySocio=new Map(); [...MOV.values()].filter(m=>m.metodo==="socio"&&m.stato==="pagato"&&!m.restituito).forEach(m=>bySocio.set(m.socio||"?",r2((bySocio.get(m.socio||"?")||0)+m.importo))); return bySocio; }
+
+/* debiti: staff (dalle chiusure) e soci (da questa pagina) in un posto solo */
+let DEBT=null; const DEBT_API={load:null,saveIni:null,delIni:null,savePag:null,delPag:null}; // l'app collegata allo script li imposta
+const nk=n=>String(n||"").trim().toLowerCase();
+const IS_CARTA_BARONATO=/\b(carta|bancomat|pos|conto)\b.*\bbaro(nato)?\b|\bbaro(nato)?\b.*\b(carta|bancomat|conto)\b|^\s*carta\s*$/i;
+function metodoSpesa(x){ return x.pagatoDa==="anticipo" && IS_CARTA_BARONATO.test(String(x.chi||"")) ? "carta" : x.pagatoDa; }
+function residuoPers(p){ const imp=num(p.importo); if(p.pagato==="da_pagare") return imp; if(p.pagato==="parte") return r2(Math.max(imp-Math.max(num(p.pagatoEuro),0),0)); return 0; }
+function staffDebts(){ if(!DEBT) return [];
+  const cut=(DEBT.iniziali||[]).reduce((a,x)=>x.situazioneAl>a?x.situazioneAl:a,"");
+  const m=new Map(); const get=n=>{ const k=nk(n); if(!m.has(k)) m.set(k,{nome:String(n).trim(),iniziale:0,compensi:0,anticipi:0,fondo:0,pagati:0}); return m.get(k); };
+  (DEBT.iniziali||[]).forEach(x=>{ get(x.nome).iniziale+=num(x.importo); });
+  (DEBT.chiusure||[]).filter(d=>d && d.fonte!=="storico" && (!cut||d.data>cut)).forEach(d=>{
+    (d.persone||[]).forEach(p=>{ const r=residuoPers(p); if(r>0.004 && p.nome) get(p.nome).compensi+=r; });
+    (d.spese||[]).forEach(x=>{ if(metodoSpesa(x)==="anticipo" && x.chi) get(x.chi).anticipi+=num(x.importo); });
+    (d.prestiti||[]).forEach(x=>{ const r=num(x.importo)-num(x.ripresoEuro); if(x.nome && r>0.004) get(x.nome).fondo+=r; });
+    (d.pagamentiDebiti||[]).forEach(x=>{ if(x.nome) get(x.nome).pagati+=num(x.importo); }); });
+  (DEBT.pagamenti||[]).filter(x=>x && x.nome && (!cut||x.data>cut)).forEach(x=>{ get(x.nome).pagati+=num(x.importo); });
+  return [...m.values()].map(x=>Object.assign(x,{saldo:r2(x.iniziale+x.compensi+x.anticipi+x.fondo-x.pagati)})).filter(x=>x.saldo>0.004).sort((a,b)=>b.saldo-a.saldo); }
+let debLoading=false, openPay=null;
+async function loadDebiti(){ if(!DEBT_API.load||debLoading) return; debLoading=true; try{ await DEBT_API.load(); }catch(e){ toast("Non riesco a leggere i debiti: "+(e.message||"errore")); } finally{ debLoading=false; renderDebiti(); } }
+function renderDebiti(){
+  const soci=sociDebts(), totSoci=r2([...soci.values()].reduce((a,v)=>a+v,0));
+  $("soci").replaceChildren(soci.size? h("table",{class:"t"},h("tbody",null,...[...soci].map(([s,v])=>h("tr",null,h("td",{text:s}),h("td",{class:"n",text:fmt(v)}))))) : h("p",{class:"hint",text:"Nessun anticipo da restituire registrato qui."}));
+  const st=(lab,v,cls)=>h("div",{class:"stat "+(cls||"")},h("span",{text:lab}),h("b",{text:fmt(v)}));
+  if(!DEBT_API.load){ $("deb-stats").replaceChildren(st("Verso i soci",totSoci,totSoci?"warn":"")); ["deb-staff","deb-pag","deb-ini"].forEach(id=>$(id).replaceChildren(h("p",{class:"hint",text:"Disponibile nell'app collegata al foglio."}))); return; }
+  if(!DEBT){ $("deb-staff").replaceChildren(h("p",{class:"hint",text:"Caricamento…"})); loadDebiti(); return; }
+  const debts=staffDebts(), totStaff=r2(debts.reduce((a,d)=>a+d.saldo,0));
+  $("deb-stats").replaceChildren(st("Verso lo staff",totStaff,totStaff?"warn":""),st("Verso i soci",totSoci,totSoci?"warn":""));
+  $("deb-staff-tot").textContent=fmt(totStaff);
+  $("deb-staff").replaceChildren(...(debts.length?debts.map(d=>{
+    const det=[d.iniziale?"saldo di partenza "+fmt(d.iniziale):"",d.compensi?"compensi "+fmt(d.compensi):"",d.anticipi?"spese anticipate "+fmt(d.anticipi):"",d.fondo?"soldi messi nel fondo "+fmt(d.fondo):"",d.pagati?"già pagati "+fmt(d.pagati):""].filter(Boolean).join(" · ");
+    const item=h("div",{class:"item debt",style:"grid-template-columns:minmax(0,1fr) auto"},h("div",null,h("div",{class:"who",text:d.nome+": "+fmt(d.saldo)+" €"}),h("div",{class:"det",text:det})),
+      h("button",{class:"btn small",type:"button",text:openPay===nk(d.nome)?"Chiudi":"Segna pagamento",onclick:()=>{ openPay=openPay===nk(d.nome)?null:nk(d.nome); renderDebiti(); }}));
+    if(openPay===nk(d.nome)){
+      const fi=h("input",{class:"num",inputmode:"decimal",placeholder:"0",value:String(d.saldo).replace(".",",")}), fd=h("input",{type:"date",value:today()}), fn=h("input",{placeholder:"Nota (facoltativa)"});
+      const fm=h("select",null,h("option",{value:"bonifico",text:"Bonifico"}),h("option",{value:"contanti",text:"Contanti (non dalla cassa della serata)"}),h("option",{value:"altro",text:"Altro"}));
+      const sv=h("button",{class:"btn primary small",type:"button",text:"Salva pagamento",onclick:async()=>{ const rec={nome:d.nome,importo:r2(num(fi.value)),data:fd.value,modo:fm.value,nota:fn.value.trim()};
+        if(!(rec.importo>0)||!rec.data){ toast("Servono importo e data."); return; } if(rec.importo>d.saldo+0.004){ toast("L'importo è più alto del debito ("+fmt(d.saldo)+" €)."); return; }
+        sv.disabled=true; try{ await DEBT_API.savePag(rec); openPay=null; toast("Pagamento segnato."); renderDebiti(); }catch(e){ sv.disabled=false; toast(/azione|sconosciut|unknown/i.test(e.message||"")?"Serve lo script aggiornato (versione 1.4.0).":"Non riesco a salvare: "+(e.message||"errore")); } }});
+      item.append(h("div",{class:"sub",style:"display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%"},h("label",{class:"f"},"Importo (€)",fi),h("label",{class:"f"},"Data",fd),h("label",{class:"f",style:"grid-column:1/-1"},"Come",fm),h("label",{class:"f",style:"grid-column:1/-1"},"Nota",fn),sv));
+    }
+    return item; }):[h("p",{class:"hint",text:"Nessun debito aperto verso lo staff."})]));
+  const pag=(DEBT.pagamenti||[]).slice().sort((a,b)=>b.data.localeCompare(a.data)).slice(0,15);
+  $("deb-pag").replaceChildren(...(pag.length?pag.map(x=>{ let armed=false; const del=h("button",{class:"btn small",type:"button",text:"Elimina",onclick:async()=>{ if(!armed){ armed=true; del.textContent="Premi ancora"; setTimeout(()=>{armed=false;del.textContent="Elimina";},4000); return; } try{ await DEBT_API.delPag(x.id); toast("Pagamento eliminato."); renderDebiti(); }catch(e){ toast("Non riesco a eliminare: "+(e.message||"errore")); } }});
+    return h("div",{class:"item debt",style:"grid-template-columns:minmax(0,1fr) auto"},h("div",null,h("div",{class:"who",text:x.nome+": "+fmt(x.importo)+" €"}),h("div",{class:"det",text:itDate(x.data)+" · "+x.modo+(x.nota?" · "+x.nota:"")+(x.creatoDa?" · segnato da "+x.creatoDa:"")})),del); })
+    :[h("p",{class:"hint",text:"Nessun pagamento segnato qui."})]));
+  const ini=(DEBT.iniziali||[]);
+  const rows=ini.map(x=>{ let armed=false; const del=h("button",{class:"btn small",type:"button",text:"Elimina",onclick:async()=>{ if(!armed){ armed=true; del.textContent="Premi ancora"; setTimeout(()=>{armed=false;del.textContent="Elimina";},4000); return; } try{ await DEBT_API.delIni(x.id); toast("Saldo tolto."); renderDebiti(); }catch(e){ toast("Non riesco a togliere il saldo: "+(e.message||"errore")); } }});
+    return h("div",{class:"item debt",style:"grid-template-columns:minmax(0,1fr) auto"},h("div",null,h("div",{class:"who",text:x.nome+": "+fmt(num(x.importo))+" €"}),h("div",{class:"det",text:"situazione al "+itDate(x.situazioneAl)+(x.causale?" · "+x.causale:"")})),del); });
+  const fn=h("input",{placeholder:"Nome",list:"dl-staff",autocapitalize:"words"}), fi=h("input",{class:"num",inputmode:"decimal",placeholder:"0"}), fc=h("input",{placeholder:"es. compensi ottobre"}), fd=h("input",{type:"date",value:ini[0]?ini[0].situazioneAl:addD(today(),-1)});
+  const add=h("button",{class:"btn small",type:"button",text:"Aggiungi saldo",onclick:async()=>{ const rec={nome:fn.value.trim(),importo:r2(num(fi.value)),causale:fc.value.trim(),situazioneAl:fd.value};
+    if(!rec.nome||!(rec.importo>0)||!rec.situazioneAl){ toast("Servono nome, importo e data."); return; }
+    add.disabled=true; try{ await DEBT_API.saveIni(rec); toast("Saldo di partenza salvato."); renderDebiti(); }catch(e){ add.disabled=false; toast("Non riesco a salvare: "+(e.message||"errore")); } }});
+  let dl=$("dl-staff"); if(!dl){ dl=h("datalist",{id:"dl-staff"}); document.body.append(dl); }
+  const nomi=new Set(); (DEBT.chiusure||[]).forEach(d=>(d.persone||[]).forEach(p=>p.nome&&nomi.add(p.nome))); ini.forEach(x=>nomi.add(x.nome)); dl.replaceChildren(...[...nomi].sort().map(n=>h("option",{value:n})));
+  $("deb-ini").replaceChildren(...rows, h("div",{class:"item",style:"grid-template-columns:1fr 1fr"},h("label",{class:"f"},"Chi",fn),h("label",{class:"f"},"€",fi),h("label",{class:"f"},"Situazione al",fd),h("label",{class:"f"},"Causale",fc),h("div",{class:"sub"},add)));
 }
 $("ri-anno").onchange=renderRiep;
 
@@ -423,8 +547,8 @@ async function exportCsv(){
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+cols.join(";")+"\n"+rows.join("\n")],{type:"text/csv"})); a.download="movimenti_baronato.csv"; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); }
 $("btn-csv").onclick=exportCsv;
 
-function showTab(t){ ["nuovo","elenco","riep"].forEach(x=>{ $("view-"+x).hidden=x!==t; $("tab-"+x).setAttribute("aria-selected",String(x===t)); }); if(t==="elenco") renderElenco(); if(t==="riep") renderRiep(); }
-$("tab-nuovo").onclick=()=>showTab("nuovo"); $("tab-elenco").onclick=()=>showTab("elenco"); $("tab-riep").onclick=()=>showTab("riep");
+function showTab(t){ ["nuovo","elenco","riep","debiti"].forEach(x=>{ $("view-"+x).hidden=x!==t; $("tab-"+x).setAttribute("aria-selected",String(x===t)); }); if(t==="elenco") renderElenco(); if(t==="riep") renderRiep(); if(t==="debiti") renderDebiti(); }
+$("tab-nuovo").onclick=()=>showTab("nuovo"); $("tab-elenco").onclick=()=>showTab("elenco"); $("tab-riep").onclick=()=>showTab("riep"); $("tab-debiti").onclick=()=>showTab("debiti");
 
 resetForm();
 $("who").textContent=me?me.nome+" · admin":"";
@@ -433,6 +557,11 @@ async function loadMov(){ try{ const r=await B.call("listMovimenti"); MOV.clear(
   if(!$("view-elenco").hidden) renderElenco(); if(!$("view-riep").hidden) renderRiep(); }
   catch(e){ const o=$("offline"); o.textContent=e.code==="offline"?"Sei offline: l'elenco non è aggiornato.":"Non riesco a leggere i movimenti: "+e.message; o.hidden=false; } }
 window.addEventListener("baronato-logout",()=>location.replace("index.html"));
+DEBT_API.load=async()=>{ const r=await B.call("debiti"); DEBT={chiusure:r.chiusure||[],iniziali:r.iniziali||[],pagamenti:r.pagamenti||[]}; };
+DEBT_API.saveIni=async rec=>{ DEBT.iniziali=(await B.call("saveDebitoIniziale",{doc:rec})).iniziali; };
+DEBT_API.delIni=async id=>{ DEBT.iniziali=(await B.call("deleteDebitoIniziale",{id})).iniziali; };
+DEBT_API.savePag=async rec=>{ const r=await B.call("savePagamentoStaff",{doc:rec}); if(!r.pagamenti) throw new Error("azione sconosciuta"); DEBT.pagamenti=r.pagamenti; };
+DEBT_API.delPag=async id=>{ DEBT.pagamenti=(await B.call("deletePagamentoStaff",{id})).pagamenti; };
 if(me&&me.ruolo==="admin") loadMov();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();

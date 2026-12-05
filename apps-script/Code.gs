@@ -12,7 +12,7 @@
  *  - Sessioni:   token di accesso (si rinnovano a ogni login)
  */
 
-var VERSION = '1.3.0';
+var VERSION = '1.4.0';
 var TOKEN_DAYS = 120;
 var STAFF_ARCHIVE_DAYS = 45;   // lo staff vede solo le ultime serate; gli admin vedono tutto
 
@@ -20,6 +20,7 @@ var CH_COLS = ['data','giorno','fonte','pos','cash','incasso','tessere_n','tesse
   'costo_personale','pagati_cassa','da_pagare','spese','spese_anticipate','fondo_trovato','contato','fondo_lasciato',
   'busta','differenza_cassa','avvisi','note','inviata_da','inviata_il','versione','foto','json'];
 var INI_COLS = ['id','situazione_al','nome','importo','causale','creato_da','creato_il'];
+var PAG_COLS = ['id','data','nome','importo','modo','nota','creato_da','creato_il']; // debiti verso lo staff pagati fuori dalle chiusure (bonifico ecc.)
 var MOV_COLS = ['id','data','tipo','controparte','categoria','competenza','descrizione','importo','iva','numero',
   'stato','scadenza','metodo','data_pagamento','socio','restituito','note','allegato','creato_da','aggiornato_il','json'];
 
@@ -31,6 +32,7 @@ function setup() {
   ensureSheet_(ss, 'Movimenti', MOV_COLS);
   ensureSheet_(ss, 'Sessioni', ['token','nome','ruolo','scade']);
   ensureSheet_(ss, 'DebitiIniziali', INI_COLS);
+  ensureSheet_(ss, 'PagamentiStaff', PAG_COLS);
   var u = ss.getSheetByName('Utenti');
   if (u.getLastRow() < 2) {
     u.appendRow(['Federico', String(randomPin_()), 'admin', 'SI']);
@@ -64,6 +66,8 @@ function doPost(e) {
       case 'listChiusure': return json_(listChiusure_(s));
       case 'debiti': return json_(debiti_());
       case 'saveDebitoIniziale': requireAdmin_(s); lock.waitLock(20000); return json_(saveDebitoIniziale_(s, req.doc));
+      case 'savePagamentoStaff': requireAdmin_(s); lock.waitLock(20000); return json_(savePagamentoStaff_(s, req.doc));
+      case 'deletePagamentoStaff': requireAdmin_(s); lock.waitLock(20000); return json_(deletePagamentoStaff_(s, req.id));
       case 'deleteDebitoIniziale': requireAdmin_(s); lock.waitLock(20000); return json_(deleteDebitoIniziale_(s, req.id));
       case 'getFoto': return json_(getFoto_(req.id));
       case 'saveMovimento': requireAdmin_(s); lock.waitLock(20000); return json_(saveMovimento_(s, req.doc, req.allegato));
@@ -161,16 +165,62 @@ function listChiusure_(s) {
 /* Debiti verso lo staff: servono tutte le chiusure fatte con l'app, anche oltre i 45 giorni dell'archivio staff.
    Si mandano solo i campi che servono al calcolo. */
 function debiti_() {
-  var sh = sheet_('Chiusure'); if (sh.getLastRow() < 2) return { ok: true, chiusure: [] };
-  var vals = sh.getRange(2, CH_COLS.length, sh.getLastRow() - 1, 1).getValues(), out = [];
+  var sh = sheet_('Chiusure'); if (sh.getLastRow() < 2) return { ok: true, chiusure: [], iniziali: listIniziali_(), pagamenti: listPagStaff_(), staff: staffList_([]), cash: [] };
+  var vals = sh.getRange(2, CH_COLS.length, sh.getLastRow() - 1, 1).getValues(), out = [], docs = [], cash = [];
+  var lim = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
   vals.forEach(function (r) {
-    var d = parse_(r[0]); if (!d || d.fonte === 'storico') return;
+    var d = parse_(r[0]); if (!d) return;
+    // storico dei contanti incassati (anche serate da foto): serve al controllo "contanti fuori dal solito"
+    if (d.data >= lim && d.cash != null && d.cash !== '') { cash.push({ data: d.data, cash: Number(d.cash) }); docs.push(d); }
+    if (d.fonte === 'storico') return;
     out.push({ data: d.data, fonte: d.fonte,
       persone: (d.persone || []).filter(function (p) { return p.pagato === 'da_pagare' || p.pagato === 'parte'; }).map(function (p) { return { nome: p.nome, pagato: p.pagato, importo: p.importo, pagatoEuro: p.pagatoEuro }; }),
       spese: (d.spese || []).filter(function (x) { return x.pagatoDa === 'anticipo'; }).map(function (x) { return { chi: x.chi, pagatoDa: x.pagatoDa, importo: x.importo }; }),
       prestiti: d.prestiti || [], pagamentiDebiti: d.pagamentiDebiti || [] });
   });
-  return { ok: true, chiusure: out, iniziali: listIniziali_() };
+  return { ok: true, chiusure: out, iniziali: listIniziali_(), pagamenti: listPagStaff_(), staff: staffList_(docs), cash: cash };
+}
+/* Staff abituale: chi è attivo nel foglio Utenti più chi ha lavorato negli ultimi 90 giorni, con l'ultimo compenso.
+   Dal foglio Utenti si leggono solo nome e attivo, mai il PIN. */
+function staffList_(docs) {
+  var m = {}, lim = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+  docs.slice().sort(function (a, b) { return a.data < b.data ? 1 : -1; }).forEach(function (d) {
+    (d.persone || []).forEach(function (p) {
+      if (p.ruolo !== 'staff' || !p.nome) return; var k = String(p.nome).trim().toLowerCase();
+      if (!m[k]) m[k] = { nome: String(p.nome).trim(), n: 0, compenso: null, turno: p.turno || 'intero' };
+      if (d.data >= lim) m[k].n++;
+      if (m[k].compenso == null && Number(p.importo) > 0) m[k].compenso = Number(p.importo);
+    });
+  });
+  var u = sheet_('Utenti'); if (u && u.getLastRow() > 1) {
+    var nomi = u.getRange(2, 1, u.getLastRow() - 1, 1).getValues(), att = u.getRange(2, 4, u.getLastRow() - 1, 1).getValues();
+    nomi.forEach(function (r, i) { var n = String(r[0]).trim(); if (!n || String(att[i][0]).trim().toUpperCase() === 'NO') return;
+      var k = n.toLowerCase(); if (!m[k]) m[k] = { nome: n, n: 0, compenso: null, turno: 'intero' }; });
+  }
+  return Object.keys(m).map(function (k) { return m[k]; }).filter(function (x) { return x.n > 0 || x.compenso == null; });
+}
+/* Pagamenti di debiti verso lo staff fatti fuori da una chiusura (bonifico, contanti di un socio...). */
+function pagSheet_() { return ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'PagamentiStaff', PAG_COLS); }
+function listPagStaff_() {
+  var sh = pagSheet_(); if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, PAG_COLS.length).getValues().map(function (r) {
+    return { id: String(r[0]), data: fmtDate_(r[1]), nome: String(r[2]), importo: Number(r[3]) || 0, modo: String(r[4] || ''), nota: String(r[5] || ''), creatoDa: String(r[6] || '') };
+  }).filter(function (x) { return x.id && x.nome; });
+}
+function savePagamentoStaff_(s, d) {
+  if (!d || !String(d.nome || '').trim() || !(Number(d.importo) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(d.data || '')) return { ok: false, error: 'dati_non_validi' };
+  var id = 'pag_' + Date.now().toString(36);
+  pagSheet_().appendRow([id, d.data, String(d.nome).trim(), Number(d.importo), String(d.modo || 'bonifico'), String(d.nota || '').trim(), s.nome, new Date()]);
+  sheet_('Log').appendRow([new Date(), s.nome, 'pagamento debito staff', d.data, JSON.stringify(d)]);
+  return { ok: true, pagamenti: listPagStaff_() };
+}
+function deletePagamentoStaff_(s, id) {
+  var sh = pagSheet_(), ids = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues();
+  for (var i = 1; i < ids.length; i++) if (String(ids[i][0]) === id) {
+    sheet_('Log').appendRow([new Date(), s.nome, 'elimina pagamento debito staff', '', JSON.stringify(sh.getRange(i + 1, 1, 1, PAG_COLS.length).getValues()[0])]);
+    sh.deleteRow(i + 1); return { ok: true, pagamenti: listPagStaff_() };
+  }
+  return { ok: false, error: 'non_trovato' };
 }
 /* Saldi di partenza dei debiti verso lo staff, inseriti a mano da un amministratore. */
 function iniSheet_() { return ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'DebitiIniziali', INI_COLS); }
