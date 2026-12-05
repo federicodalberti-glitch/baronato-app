@@ -12,7 +12,7 @@
  *  - Sessioni:   token di accesso (si rinnovano a ogni login)
  */
 
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 var TOKEN_DAYS = 120;
 var STAFF_ARCHIVE_DAYS = 45;   // lo staff vede solo le ultime serate; gli admin vedono tutto
 
@@ -60,6 +60,7 @@ function doPost(e) {
       case 'ocr': return json_(ocr_(req.image));
       case 'saveChiusura': lock.waitLock(20000); return json_(saveChiusura_(s, req.doc, req.foto || []));
       case 'listChiusure': return json_(listChiusure_(s));
+      case 'debiti': return json_(debiti_());
       case 'getFoto': return json_(getFoto_(req.id));
       case 'saveMovimento': requireAdmin_(s); lock.waitLock(20000); return json_(saveMovimento_(s, req.doc, req.allegato));
       case 'deleteMovimento': requireAdmin_(s); lock.waitLock(20000); return json_(deleteMovimento_(s, req.id));
@@ -152,6 +153,20 @@ function listChiusure_(s) {
   var out = [];
   vals.forEach(function (r) { var d = parse_(r[0]); if (d && (s.ruolo === 'admin' || d.data >= lim)) out.push(d); });
   return { ok: true, chiusure: out, limitato: s.ruolo !== 'admin' };
+}
+/* Debiti verso lo staff: servono tutte le chiusure fatte con l'app, anche oltre i 45 giorni dell'archivio staff.
+   Si mandano solo i campi che servono al calcolo. */
+function debiti_() {
+  var sh = sheet_('Chiusure'); if (sh.getLastRow() < 2) return { ok: true, chiusure: [] };
+  var vals = sh.getRange(2, CH_COLS.length, sh.getLastRow() - 1, 1).getValues(), out = [];
+  vals.forEach(function (r) {
+    var d = parse_(r[0]); if (!d || d.fonte === 'storico') return;
+    out.push({ data: d.data, fonte: d.fonte,
+      persone: (d.persone || []).filter(function (p) { return p.pagato === 'da_pagare'; }).map(function (p) { return { nome: p.nome, pagato: p.pagato, importo: p.importo }; }),
+      spese: (d.spese || []).filter(function (x) { return x.pagatoDa === 'anticipo'; }).map(function (x) { return { chi: x.chi, pagatoDa: x.pagatoDa, importo: x.importo }; }),
+      prestiti: d.prestiti || [], pagamentiDebiti: d.pagamentiDebiti || [] });
+  });
+  return { ok: true, chiusure: out };
 }
 function getFoto_(id) {
   var f = DriveApp.getFileById(id);
