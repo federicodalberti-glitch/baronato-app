@@ -198,14 +198,14 @@ section.card.login h2{font-family:var(--display);font-weight:400;color:var(--acc
         <button class="btn ghost small" data-add="dj">+ DJ</button>
         <button class="btn ghost small" data-add="artista">+ Artista</button>
       </div>
-      <p class="hint">"Pagato in cassa" vuol dire che i soldi sono usciti dalla cassa stasera. "Da pagare" resta come debito da saldare.</p>
+      <p class="hint">"Contanti dalla cassa" vuol dire che i soldi sono usciti dal cassetto stasera. "Da pagare" resta come debito da saldare.</p>
     </section>
 
     <section class="card" id="sec-spese">
       <h2>Spese della serata <span class="sum" id="sum-spese">0,00</span></h2>
       <div id="spese-list" class="list"></div>
       <div class="adds"><button class="btn ghost small" id="add-spesa">+ Spesa</button></div>
-      <p class="hint">Limoni, ghiaccio, bicchieri, candele… Indica se l'hai pagata con i soldi della cassa o di tasca tua (così ti viene restituita).</p>
+      <p class="hint">Limoni, ghiaccio, bicchieri, candele… Indica come l'hai pagata: contanti presi dal cassetto, carta del Baronato, oppure di tasca tua (così ti viene restituita).</p>
     </section>
 
     <section class="card" id="sec-mov">
@@ -314,7 +314,8 @@ function compute(){
   const daPagare = r2(persone.filter(p=>p.pagato==="da_pagare").reduce((a,p)=>a+p.imp,0));
   const speseTot = r2(S.spese.reduce((a,s)=>a+num(s.importo),0));
   const speseCassa = r2(S.spese.filter(s=>s.pagatoDa==="cassa").reduce((a,s)=>a+num(s.importo),0));
-  const speseAnticipate = r2(speseTot - speseCassa);
+  const speseCarta = r2(S.spese.filter(s=>s.pagatoDa==="carta").reduce((a,s)=>a+num(s.importo),0));
+  const speseAnticipate = r2(S.spese.filter(s=>s.pagatoDa==="anticipo").reduce((a,s)=>a+num(s.importo),0));
   const movNetto = r2(S.movimenti.reduce((a,m)=>a+(m.verso==="entrata"?1:-1)*num(m.importo),0));
   const fondoTrovato=num(S.fondoTrovato);
   const cassaAttesa = r2(fondoTrovato + cash - pagatiCassa - speseCassa + movNetto);
@@ -324,7 +325,7 @@ function compute(){
   // il contante che avanza resta in cassa: è il fondo che trova chi apre la sera dopo
   const lasciato = contatoSet ? contato : cassaAttesa;
   const busta = 0;
-  return { pos, cash, libri, incasso, incassoNetto:r2(incasso-libri), costoPers, pagatiCassa, daPagare, speseTot, speseCassa, speseAnticipate, movNetto,
+  return { pos, cash, libri, incasso, incassoNetto:r2(incasso-libri), costoPers, pagatiCassa, daPagare, speseTot, speseCassa, speseCarta, speseAnticipate, movNetto,
     fondoTrovato, cassaAttesa, contatoSet, contato, diffCassa, lasciato, busta, quotaCash: incasso>0 ? cash/incasso : null,
     incidenzaPers: incasso>0 ? costoPers/incasso : null };
 }
@@ -410,7 +411,7 @@ function renderPersone(){
       h("label",{class:"f"},"€",moneyInput(p.importo,v=>p.importo=v)),
       h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:()=>{S.persone.splice(i,1);renderLists();changed();}}),
       h("div",{class:"sub"},
-        seg([["cassa","Pagato in cassa"],["da_pagare","Da pagare"],["altro","Pagato in altro modo"]],p.pagato,v=>p.pagato=v),
+        seg([["cassa","Contanti dalla cassa"],["da_pagare","Da pagare"],["altro","Pagato in altro modo"]],p.pagato,v=>p.pagato=v),
         p.ruolo==="staff"? seg([["intero","Turno intero"],["mezzo","Mezzo turno"]],p.turno||"intero",v=>p.turno=v):null)));
   });
 }
@@ -422,7 +423,7 @@ function renderSpese(){
       h("label",{class:"f"},"€",moneyInput(s.importo,v=>s.importo=v)),
       h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:()=>{S.spese.splice(i,1);renderLists();changed();}}),
       h("div",{class:"sub"},
-        seg([["cassa","Con soldi della cassa"],["anticipo","Di tasca mia / di altri"]],s.pagatoDa,v=>s.pagatoDa=v),
+        seg([["cassa","Contanti dalla cassa"],["carta","Carta Baronato"],["anticipo","Di tasca mia / di altri"]],s.pagatoDa,v=>s.pagatoDa=v),
         s.pagatoDa==="anticipo"? h("input",{value:s.chi||"",list:"dl-nomi",placeholder:"Chi l'ha pagata",style:"width:auto;flex:1;min-width:120px",oninput:e=>{s.chi=e.target.value;changed(false);}}):null)));
   });
 }
@@ -442,7 +443,14 @@ function syncFields(){
   $("f-cash").value=S.cash; $("f-libri").value=S.libri; $("f-tess-n").value=S.tessereN; $("f-tess-e").value=S.tessereE;
   $("f-fondo-trovato").value=S.fondoTrovato; $("f-contato").value=S.contato; $("f-note").value=S.note;
 }
+function prefillFondo(){
+  if(loadedFrom || S.fondoAuto===false || String(S.fondoTrovato).trim()!=="" || !S.data) return;
+  const prev=[...archive.values()].filter(d=>d.data<S.data && d.fondoLasciato!=null).sort((x,y)=>y.data.localeCompare(x.data))[0];
+  if(!prev) return;
+  S.fondoTrovato=String(prev.fondoLasciato).replace(".",","); S.fondoAuto=true; const f=$("f-fondo-trovato"); if(f) f.value=S.fondoTrovato;
+}
 function renderSummary(){
+  prefillFondo();
   const c=compute(), al=checks(c);
   $("sum-pos").textContent=fmt(c.pos); $("sum-cash").textContent=fmt(c.cash); $("sum-persone").textContent=fmt(c.costoPers);
   $("sum-spese").textContent=fmt(c.speseTot); $("sum-mov").textContent=(c.movNetto>0?"+":"")+fmt(c.movNetto);
@@ -454,8 +462,8 @@ function renderSummary(){
   row("POS",fmt(c.pos)); row("Contanti",fmt(c.cash)); row("Incasso serata",fmt(c.incasso)+" €",true);
   if(c.libri) row("di cui libri conto terzi","−"+fmt(c.libri));
   kv.append(h("hr"));
-  row("Staff, DJ, artisti",fmt(c.costoPers)); row("di cui pagati in cassa",fmt(c.pagatiCassa)); row("di cui da pagare",fmt(c.daPagare));
-  row("Spese",fmt(c.speseTot)); if(c.speseAnticipate) row("di cui anticipate da qualcuno",fmt(c.speseAnticipate));
+  row("Staff, DJ, artisti",fmt(c.costoPers)); row("di cui pagati in contanti dalla cassa",fmt(c.pagatiCassa)); row("di cui da pagare",fmt(c.daPagare));
+  row("Spese",fmt(c.speseTot)); if(c.speseCassa) row("di cui in contanti dalla cassa",fmt(c.speseCassa)); if(c.speseCarta) row("di cui con carta Baronato",fmt(c.speseCarta)); if(c.speseAnticipate) row("di cui anticipate da qualcuno",fmt(c.speseAnticipate));
   kv.append(h("hr"));
   row("Fondo trovato",fmt(c.fondoTrovato)); row("Contante atteso in cassa",fmt(c.cassaAttesa),true);
   if(c.contatoSet){ row("Contante contato",fmt(c.contato)); row("Differenza",(c.diffCassa>0?"+":"")+fmt(c.diffCassa),true); }
@@ -606,7 +614,7 @@ $("btn-nuova").onclick=()=>{ if(!resetArmed){ resetArmed=true; $("btn-nuova").te
   resetArmed=false; $("btn-nuova").textContent="Svuota e inizia una nuova chiusura"; S=blank(); loadedFrom=null; existing=archive.get(S.data)||null; try{localStorage.removeItem(DRAFT_KEY);}catch(e){} syncFields(); renderLists(); renderSummary(); window.scrollTo(0,0); };
 const bind=(id,key)=>$(id).addEventListener("input",e=>{ S[key]=e.target.value; changed(); });
 bind("f-cash","cash"); bind("f-libri","libri"); bind("f-tess-n","tessereN"); bind("f-tess-e","tessereE");
-bind("f-fondo-trovato","fondoTrovato"); bind("f-contato","contato"); bind("f-note","note");
+bind("f-fondo-trovato","fondoTrovato"); $("f-fondo-trovato").addEventListener("input",()=>{ S.fondoAuto=false; }); bind("f-contato","contato"); bind("f-note","note");
 $("f-data").addEventListener("change",e=>{ S.data=e.target.value; existing=archive.get(S.data)||null; if(loadedFrom && loadedFrom!==S.data) loadedFrom=null; changed(); });
 $("f-nopos").addEventListener("change",e=>{ S.nopos=e.target.checked; renderLists(); changed(); });
 $("add-pos").onclick=()=>{ S.pos.push(newPos()); renderLists(); changed(); };
