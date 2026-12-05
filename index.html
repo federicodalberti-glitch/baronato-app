@@ -415,7 +415,7 @@ function compute(){
 /* ---------- debiti verso lo staff (dalle chiusure precedenti) ---------- */
 let DEBT_DOCS=null; // nell'app per lo staff arrivano dal server; altrimenti si usa l'archivio
 let PAG_EXTRA=[];   // pagamenti di debiti segnati da un amministratore fuori dalle chiusure: {id,data,nome,importo,modo}
-let STAFF_SERVER=null, CASH_HIST=null; // dal server: staff abituale e storico contanti
+let STAFF_SERVER=null, NOMI_SERVER=null, CASH_HIST=null; // dal server: staff abituale e storico contanti
 let INIZIALI=[];    // saldi di partenza inseriti da un amministratore: {id, situazioneAl, nome, importo, causale}
 const DEBT_API={ save:null, del:null, isAdmin:()=>false }; // l'app collegata allo script li imposta
 const nk=n=>String(n||"").trim().toLowerCase();
@@ -526,8 +526,13 @@ function checks(c){
     if(c.variazione<0) a.push({lvl:"info",t:"Stasera la cassa è scesa di "+fmt(-c.variazione)+" €: sono usciti più contanti di quanti ne sono entrati. Non è un errore, ma domani si parte con meno fondo."});
   }
   (S.prestiti||[]).forEach(x=>{ if(!String(x.nome).trim()) a.push({miss:true,lvl:"bad",t:"Soldi messi nel fondo: indica chi li ha messi."}); if(num(x.importo)<=0) a.push({miss:true,lvl:"warn",t:"Soldi messi nel fondo da "+(x.nome||"qualcuno")+": manca l'importo."}); if(x.ripreso==="parte" && num(x.importoRipreso)>num(x.importo)+0.004) a.push({lvl:"bad",t:(x.nome||"Qualcuno")+" ha ripreso più di quanto aveva messo nel fondo."}); });
-  { const known=new Set([...staffCandidates().map(x=>nk(x.nome)),...nameList().map(nk)]);
-    if(known.size>2) S.persone.forEach(p=>{ if(p.ruolo==="staff" && String(p.nome).trim() && !known.has(nk(p.nome))) a.push({lvl:"warn",t:"\""+String(p.nome).trim()+"\" non compare nelle serate passate: se è uno dello staff, controlla che il nome sia scritto come le altre volte (i debiti si sommano per nome)."}); }); }
+  { const known=new Set(nomiNoti().map(normN)); const visti=new Set();
+    const chk=(nome,dove)=>{ const n=String(nome||"").trim(); if(!n||visti.has(normN(n))) return; visti.add(normN(n)); const sg=suggestName(n);
+      if(sg) a.push({lvl:"bad",t:dove+" \""+n+"\": forse intendevi \""+sg+"\"? Correggi il nome, altrimenti compensi e debiti finiscono a una persona diversa."});
+      else if(known.size>2 && !known.has(normN(n))) a.push({lvl:"warn",t:dove+" \""+n+"\" non compare da nessuna parte: se è qualcuno che conosciamo, controlla che il nome sia scritto come le altre volte."}); };
+    S.persone.forEach(p=>chk(p.nome,{staff:"Staff",dj:"DJ",artista:"Artista"}[p.ruolo]||"Nome"));
+    (S.prestiti||[]).forEach(x=>chk(x.nome,"Soldi nel fondo messi da"));
+    S.spese.forEach(x=>{ if(metodoSpesa(x)==="anticipo") chk(x.chi,"Spesa pagata di tasca da"); }); }
   if(c.prestitiAperti>0) a.push({lvl:"info",t:"Restano da restituire "+fmt(c.prestitiAperti)+" € a chi ha messo soldi suoi nel fondo: diventano un debito verso di loro."});
   { const debts=openDebts(); (S.pagamentiDebiti||[]).forEach(x=>{ if(num(x.importo)<=0) return; const d=debts.find(y=>nk(y.nome)===nk(x.nome)); if(d && num(x.importo)>d.saldo+0.004) a.push({lvl:"bad",t:"A "+x.nome+" stai pagando "+fmt(num(x.importo))+" €, ma il debito è di "+fmt(d.saldo)+" €."}); }); }
   const prev=[...archive.values()].filter(d=>d.data<S.data && d.fondoLasciato!=null).sort((x,y)=>y.data.localeCompare(x.data))[0];
@@ -576,21 +581,23 @@ function renderPos(){
   });
 }
 function nameList(){ const set=new Set(STAFF_NOTI); archive.forEach(d=>(d.persone||[]).forEach(p=>p.nome&&set.add(p.nome))); return [...set].sort((a,b)=>a.localeCompare(b,"it")); }
-// staff abituale: dal server (foglio Utenti + chiusure recenti) e dall'archivio, con l'ultimo compenso
-function staffCandidates(){
-  const m=new Map();
-  [...archive.values()].filter(d=>d && d.data<S.data).sort((a,b)=>b.data.localeCompare(a.data)).forEach(d=>{
-    (d.persone||[]).forEach(p=>{ if(p.ruolo!=="staff"||!String(p.nome||"").trim()) return; const k=nk(p.nome);
-      const r=m.get(k); if(!r) m.set(k,{nome:String(p.nome).trim(),compenso:null,imp:num(p.importo)>0?[num(p.importo)]:[],turno:p.turno||"intero",n:1}); else { r.n++; if(num(p.importo)>0) r.imp.push(num(p.importo)); } }); });
-  // compenso proposto: il più frequente nelle ultime 6 serate (a parità, il più recente), così una sera pagata meno non cambia la proposta
-  m.forEach(r=>{ r.compenso=compensoTipico(r.imp); });
-  (STAFF_SERVER||[]).forEach(x=>{ if(!x||!x.nome) return; const k=nk(x.nome), r=m.get(k);
-    if(!r) m.set(k,{nome:String(x.nome).trim(),compenso:x.compenso>0?x.compenso:null,turno:x.turno||"intero",n:x.n||0});
-    else { r.n=Math.max(r.n,x.n||0); if(r.compenso==null && x.compenso>0) r.compenso=x.compenso; } });
-  return [...m.values()].sort((a,b)=>b.n-a.n||a.nome.localeCompare(b.nome,"it")).slice(0,14);
+// staff con tasto: solo chi ha un compenso nella colonna "compenso" del foglio Utenti (nessun nome nel codice)
+function staffCandidates(){ return (STAFF_SERVER||[]).filter(x=>x && x.fisso && String(x.nome||"").trim()).map(x=>({nome:String(x.nome).trim(),compenso:x.compenso>0?x.compenso:null,turno:"intero",n:1})); }
+// controllo dei nomi: confronto con i nomi del foglio Utenti, dei tasti e delle chiusure passate
+const normN=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+function lev(a,b){ const m=a.length,n=b.length; if(!m) return n; if(!n) return m; let prev=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ const cur=[i]; for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev=cur; } return prev[n]; }
+function nomiCanonici(){ return [...new Set([...(NOMI_SERVER||[]),...staffCandidates().map(x=>x.nome)].map(x=>String(x).trim()).filter(Boolean))]; }
+function nomiNoti(){ return [...new Set([...nomiCanonici(),...nameList()])]; }
+function suggestName(v){
+  const t=normN(v); if(t.length<3) return null;
+  const near=list=>{ let best=null,bd=99; list.forEach(n=>{ const d=lev(t,normN(n)); if(d<bd){ bd=d; best=n; } }); const thr=t.length>=5?2:1; return bd>0&&bd<=thr?best:null; };
+  const can=nomiCanonici(); if(can.some(n=>normN(n)===t)) return null;
+  const s1=near(can); if(s1) return s1;
+  if(nomiNoti().some(n=>normN(n)===t)) return null;
+  return near(nomiNoti());
 }
-function compensoTipico(l){ const v=(l||[]).slice(0,6); if(!v.length) return null; const c=new Map(); v.forEach(x=>c.set(x,(c.get(x)||0)+1)); let best=v[0]; v.forEach(x=>{ if(c.get(x)>c.get(best)) best=x; }); return best; }
-function knownName(v){ const k=nk(v); if(!k) return null; const all=[...staffCandidates().map(x=>x.nome),...nameList()]; return all.find(n=>nk(n)===k)||null; }
+function knownName(v){ const k=normN(v); if(!k) return null; return nomiNoti().find(n=>normN(n)===k)||null; }
 function renderStaffChips(){
   const box=$("staff-chips"); if(!box) return;
   const cands=staffCandidates();
@@ -615,6 +622,7 @@ function renderPersone(){
       h("label",{class:"f"},"€",moneyInput(p.importo,v=>p.importo=v)),
       h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:()=>delRow(S.persone,i,String(p.nome||"").trim()||"la riga")}),
       h("div",{class:"sub"},
+        h("div",{id:"pers-sug-"+i,style:"width:100%"}),
         h("span",{class:"seglab",text:"Stasera gli dai:"}),
         seg([["cassa","Tutto"],["parte","In parte"],["da_pagare","Niente"],["altro","Altro modo"]],p.pagato,v=>p.pagato=v),
         p.pagato==="parte"? h("label",{class:"f",style:"width:auto;flex:1;min-width:150px"},"Gli do stasera (€, contanti)",moneyInput(p.pagatoEuro,v=>p.pagatoEuro=v)):null,
@@ -673,6 +681,8 @@ function renderSummary(){
   $("sum-pos").textContent=fmt(c.pos); $("sum-persone").textContent=fmt(c.costoPers);
   $("sum-spese").textContent=fmt(c.speseTot); $("sum-mov").textContent=(c.movNetto>0?"+":"")+fmt(c.movNetto);
   S.pos.forEach((p,i)=>{ const e=$("postot-"+i); if(e) e.textContent=fmt(posTot(p)); });
+  S.persone.forEach((p,i)=>{ const e=$("pers-sug-"+i); if(!e) return; const sg=suggestName(p.nome); if((e.dataset.sg||"")===(sg||"")) return; e.dataset.sg=sg||"";
+    e.replaceChildren(...(sg?[h("button",{class:"btn small",type:"button",style:"border-color:var(--warn);color:var(--warn)",text:"Forse intendevi "+sg+"? Tocca per correggere",onclick:()=>{ p.nome=sg; renderLists(); changed(); }})]:[])); });
   S.persone.forEach((p,i)=>{ const e=$("pers-rest-"+i); if(e){ const r=residuoPers(p); e.textContent= r>0.004 ? "Restano "+fmt(r)+" € a debito verso "+(String(p.nome).trim()||"questa persona")+": li trovi nei debiti verso lo staff delle prossime sere." : ""; } });
   (S.prestiti||[]).forEach((x,i)=>{ const e=$("prest-rest-"+i); if(e) e.textContent="Restano "+fmt(r2(num(x.importo)-prestitoRipreso(x)))+" € da restituire a "+(String(x.nome).trim()||"questa persona")+": li trovi nei debiti verso lo staff delle prossime sere."; });
   const cv=c.contatoSet?fmt(c.cash):""; $("f-cash2").value=cv; $("f-var").value=c.variazione==null?"":(c.variazione>=0?"+":"−")+fmt(Math.abs(c.variazione));
@@ -903,7 +913,7 @@ async function loadArchive(force){
     existing=archive.get(S.data)||null; if(loadedFrom && existing) loadedFrom=S.data; renderSummary(); if(!$("view-arch").hidden) renderArchive();
     const dl=$("dl-nomi"); if(dl) dl.replaceChildren(...nameList().map(n=>h("option",{value:n})));
     try{ const dr=await B.call("debiti"); DEBT_DOCS=dr.chiusure; INIZIALI=dr.iniziali||[]; PAG_EXTRA=dr.pagamenti||[];
-      STAFF_SERVER=dr.staff||null; CASH_HIST=dr.cash||null; }
+      STAFF_SERVER=dr.staff||null; NOMI_SERVER=dr.nomi||null; CASH_HIST=dr.cash||null; }
     catch(e){ DEBT_DOCS=null; } // script vecchio: si usa l'archivio
     renderLists(); renderSummary();
   }catch(e){ if(e.code==="offline") { const o=$("offline"); o.textContent="Sei offline: l'archivio non si aggiorna, ma puoi compilare e inviare (parte appena torna la rete)."; o.hidden=false; } }

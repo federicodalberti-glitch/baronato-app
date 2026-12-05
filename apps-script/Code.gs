@@ -5,14 +5,14 @@
  * (Esegui come: me; Chi ha accesso: chiunque).
  *
  * Fogli creati da setup():
- *  - Utenti:     nome | pin | ruolo (staff/admin) | attivo (SI/NO)
+ *  - Utenti:     nome | pin | ruolo (staff/admin) | attivo (SI/NO) | compenso (facoltativo: chi ce l'ha compare come tasto nella chiusura)
  *  - Chiusure:   una riga per serata (ultima versione), colonne leggibili + JSON completo
  *  - Log:        ogni invio, anche le correzioni (non si cancella)
  *  - Movimenti:  fatture e pagamenti (solo admin)
  *  - Sessioni:   token di accesso (si rinnovano a ogni login)
  */
 
-var VERSION = '1.4.1';
+var VERSION = '1.5.0';
 var TOKEN_DAYS = 120;
 var STAFF_ARCHIVE_DAYS = 45;   // lo staff vede solo le ultime serate; gli admin vedono tutto
 
@@ -26,7 +26,7 @@ var MOV_COLS = ['id','data','tipo','controparte','categoria','competenza','descr
 
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheet_(ss, 'Utenti', ['nome','pin','ruolo','attivo']);
+  ensureSheet_(ss, 'Utenti', ['nome','pin','ruolo','attivo','compenso']);
   ensureSheet_(ss, 'Chiusure', CH_COLS);
   ensureSheet_(ss, 'Log', ['quando','chi','azione','data','json']);
   ensureSheet_(ss, 'Movimenti', MOV_COLS);
@@ -165,7 +165,7 @@ function listChiusure_(s) {
 /* Debiti verso lo staff: servono tutte le chiusure fatte con l'app, anche oltre i 45 giorni dell'archivio staff.
    Si mandano solo i campi che servono al calcolo. */
 function debiti_() {
-  var sh = sheet_('Chiusure'); if (sh.getLastRow() < 2) return { ok: true, chiusure: [], iniziali: listIniziali_(), pagamenti: listPagStaff_(), staff: staffList_([]), cash: [] };
+  var sh = sheet_('Chiusure'); if (sh.getLastRow() < 2) return { ok: true, chiusure: [], iniziali: listIniziali_(), pagamenti: listPagStaff_(), staff: staffList_().staff, nomi: staffList_().nomi, cash: [] };
   var vals = sh.getRange(2, CH_COLS.length, sh.getLastRow() - 1, 1).getValues(), out = [], docs = [], cash = [];
   var lim = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
   vals.forEach(function (r) {
@@ -178,29 +178,24 @@ function debiti_() {
       spese: (d.spese || []).filter(function (x) { return x.pagatoDa === 'anticipo'; }).map(function (x) { return { chi: x.chi, pagatoDa: x.pagatoDa, importo: x.importo }; }),
       prestiti: d.prestiti || [], pagamentiDebiti: d.pagamentiDebiti || [] });
   });
-  return { ok: true, chiusure: out, iniziali: listIniziali_(), pagamenti: listPagStaff_(), staff: staffList_(docs), cash: cash };
+  var sl = staffList_();
+  return { ok: true, chiusure: out, iniziali: listIniziali_(), pagamenti: listPagStaff_(), staff: sl.staff, nomi: sl.nomi, cash: cash };
 }
-/* Staff abituale: chi è attivo nel foglio Utenti più chi ha lavorato negli ultimi 90 giorni, con l'ultimo compenso.
-   Dal foglio Utenti si leggono solo nome e attivo, mai il PIN. */
-function staffList_(docs) {
-  var m = {}, lim = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
-  docs.slice().sort(function (a, b) { return a.data < b.data ? 1 : -1; }).forEach(function (d) {
-    (d.persone || []).forEach(function (p) {
-      if (p.ruolo !== 'staff' || !p.nome) return; var k = String(p.nome).trim().toLowerCase();
-      if (!m[k]) m[k] = { nome: String(p.nome).trim(), n: 0, compenso: null, imp: [], turno: p.turno || 'intero' };
-      if (d.data >= lim) m[k].n++;
-      if (Number(p.importo) > 0) m[k].imp.push(Number(p.importo));
-    });
+/* Staff con tasto nell'app: chi nel foglio Utenti ha un numero nella colonna "compenso" (intestazione in riga 1).
+   Si restituiscono anche i nomi degli utenti attivi, per il controllo dei nomi scritti a mano. Il PIN non esce mai. */
+function staffList_() {
+  var u = sheet_('Utenti'); if (!u || u.getLastRow() < 2) return { staff: [], nomi: [] };
+  var head = u.getRange(1, 1, 1, u.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  var cComp = head.indexOf('compenso'), cAtt = head.indexOf('attivo');
+  var rows = u.getRange(2, 1, u.getLastRow() - 1, u.getLastColumn()).getValues(), staff = [], nomi = [];
+  rows.forEach(function (r) {
+    var n = String(r[0]).trim(); if (!n) return;
+    if (cAtt >= 0 && String(r[cAtt]).trim().toUpperCase() === 'NO') return;
+    nomi.push(n);
+    var c = cComp >= 0 ? Number(String(r[cComp]).replace(',', '.')) : 0;
+    if (c > 0) staff.push({ nome: n, compenso: c, fisso: true });
   });
-  // compenso proposto: il più frequente nelle ultime 6 serate (a parità, il più recente)
-  Object.keys(m).forEach(function (k) { var v = m[k].imp.slice(0, 6), c = {}, best = v.length ? v[0] : null;
-    v.forEach(function (x) { c[x] = (c[x] || 0) + 1; }); v.forEach(function (x) { if (c[x] > c[best]) best = x; }); m[k].compenso = best; delete m[k].imp; });
-  var u = sheet_('Utenti'); if (u && u.getLastRow() > 1) {
-    var nomi = u.getRange(2, 1, u.getLastRow() - 1, 1).getValues(), att = u.getRange(2, 4, u.getLastRow() - 1, 1).getValues();
-    nomi.forEach(function (r, i) { var n = String(r[0]).trim(); if (!n || String(att[i][0]).trim().toUpperCase() === 'NO') return;
-      var k = n.toLowerCase(); if (!m[k]) m[k] = { nome: n, n: 0, compenso: null, turno: 'intero' }; });
-  }
-  return Object.keys(m).map(function (k) { return m[k]; }).filter(function (x) { return x.n > 0 || x.compenso == null; });
+  return { staff: staff, nomi: nomi };
 }
 /* Pagamenti di debiti verso lo staff fatti fuori da una chiusura (bonifico, contanti di un socio...). */
 function pagSheet_() { return ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'PagamentiStaff', PAG_COLS); }
