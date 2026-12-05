@@ -160,11 +160,15 @@ label.f{font-size:13.5px}
 .big3 span{display:block;font-size:12px;color:var(--muted)}
 .big3 b{display:block;font-family:var(--mono);font-size:18px;color:#ffe1a0;margin-top:2px}
 .big3 small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
-details.more summary,details.tagli summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;display:flex;align-items:center}
-.tagli .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+details.more summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;display:flex;align-items:center}
 .toast{display:flex;align-items:center;gap:12px}
 .toast button{font:inherit;font-weight:700;border:0;background:none;color:#7d100b;min-height:36px;cursor:pointer;padding:4px 6px}
 #view-form.sent > section:not(#sec-inviata){display:none}
+.incassi{display:grid;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.incassi div{display:flex;justify-content:space-between;gap:8px}
+.incassi b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.incassi .tot{border-top:1px dashed var(--line);padding-top:6px;font-weight:700}
+.incassi .tot b{color:#ffe1a0;font-size:16px}
 #sent-text{white-space:pre-wrap;font-family:var(--mono);font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin:0}
 @media (max-width:360px){.big3{grid-template-columns:1fr}}
 .login{max-width:420px;margin:40px auto 0;display:grid;gap:12px}
@@ -213,6 +217,13 @@ details.more summary,details.tagli summary{cursor:pointer;color:var(--accent);fo
         <button class="btn ghost small" id="add-pos">+ Secondo POS</button>
         <label class="f" style="display:flex;align-items:center;gap:8px;color:var(--muted);min-height:44px"><input type="checkbox" id="f-nopos" style="width:22px;height:22px"> Stasera nessun pagamento con POS</label>
       </div>
+      <label class="f">Contanti incassati stasera (€)<input class="num" inputmode="decimal" id="f-cash" placeholder="0"></label>
+      <p class="hint">Tutto il contante preso in serata (bar, ingressi, tessere), prima di pagare staff e spese.</p>
+      <div class="incassi">
+        <div><span>POS</span><b id="inc-pos">0,00</b></div>
+        <div><span>Contanti incassati</span><b id="inc-cash">—</b></div>
+        <div class="tot"><span>Incasso serata</span><b id="inc-tot">0,00</b></div>
+      </div>
     </section>
 
     <section class="card" id="sec-persone">
@@ -252,11 +263,10 @@ details.more summary,details.tagli summary{cursor:pointer;color:var(--accent);fo
       <div class="adds"><button class="btn ghost small" id="add-prestito">+ Qualcuno ha messo soldi suoi</button></div>
       <label class="f">Contanti nel cassetto a fine serata (€)<input class="num" inputmode="decimal" id="f-contato" placeholder="dopo aver pagato tutti"></label>
       <p class="hint">Conta dopo aver pagato tutti: è il fondo di domani.<button class="qbtn" type="button" data-help="h-fondo" aria-label="Spiegazione">?</button></p>
-      <p class="hint help" id="h-fondo" hidden>Conta il cassetto dopo aver pagato staff e spese e dopo aver restituito i soldi messi di tasca. L'app calcola i contanti incassati così: contanti a fine serata − contanti all'apertura − soldi messi di tasca + tutto quello che è uscito in contanti.</p>
-      <details class="tagli" id="tagli"><summary>Aiutami a contare (per tagli)</summary><div class="grid" id="tagli-grid"></div><p class="hint" id="tagli-tot"></p></details>
+      <p class="hint help" id="h-fondo" hidden>Conta il cassetto dopo aver pagato staff e spese e dopo aver restituito i soldi messi di tasca. L'app controlla che torni: contanti all'apertura + soldi messi di tasca + contanti incassati − tutto quello che è uscito in contanti ± altri movimenti deve dare i contanti a fine serata.</p>
       <div class="row2">
-        <label class="f">Contanti incassati (€, calcolato)<input class="num auto" id="f-cash2" readonly tabindex="-1"></label>
-        <label class="f">La cassa stasera (€)<input class="num auto" id="f-var" readonly tabindex="-1"></label>
+        <label class="f">Dovrebbero esserci (€)<input class="num auto" id="f-atteso" readonly tabindex="-1"></label>
+        <label class="f">Differenza (€)<input class="num auto" id="f-diff" readonly tabindex="-1"></label>
       </div>
     </section>
 
@@ -356,7 +366,7 @@ let uidc=0; const uid=()=>"r"+Date.now().toString(36)+(uidc++);
 
 /* ---------- stato ---------- */
 function blank(){ return { data: defaultServiceDate(), nopos:false, pos:[newPos()], cash:"", libri:"", tessereN:"", tessereE:"",
-  persone:[], spese:[], movimenti:[], prestiti:[], pagamentiDebiti:[], fondoTrovato:"", contato:"", fondoLasciato:"", note:"", tagli:{} }; }
+  persone:[], spese:[], movimenti:[], prestiti:[], pagamentiDebiti:[], fondoTrovato:"", contato:"", fondoLasciato:"", note:"" }; }
 function newPos(){ return { id:uid(), circuiti:[{nome:"PostePay",importo:""},{nome:"Bancomat",importo:""}], totaleStampato:"", dataScontrino:"", ora:"", tml:"", lettura:null, fotoId:null, thumb:null }; }
 let S = blank();
 let reviewed=false;          // ha premuto Rivedi o Invia: da lì in poi si mostrano anche i campi mancanti
@@ -400,16 +410,19 @@ function compute(){
   const fondoTrovato=num(S.fondoTrovato);
   const contatoSet = String(S.contato).trim()!=="";
   const contato = num(S.contato);
-  // il cassetto è uno solo: i contanti incassati sono quello che c'è a fine serata, meno quello che c'era (fondo + soldi messi di tasca), più tutto quello che è uscito
+  // i contanti incassati si scrivono a mano; il cassetto contato a fine serata serve a verificare che tutto torni
   const uscitiContanti = r2(pagatiCassa + speseCassa + prestitiRipresi + debitiPagatiCassa);
-  const cash = contatoSet ? r2(contato - fondoTrovato - prestitiIn + uscitiContanti - movNetto) : num(S.cash);
+  const cashSet = String(S.cash??"").trim()!=="";
+  const cash = r2(num(S.cash));
+  const cassaAttesa = r2(fondoTrovato + prestitiIn + cash - uscitiContanti + movNetto);
+  const diffCassa = contatoSet && cashSet ? r2(contato - cassaAttesa) : null;
   const incasso = r2(pos + cash);
   const lasciato = contatoSet ? contato : fondoTrovato;
   const variazione = contatoSet ? r2(contato - fondoTrovato) : null;
   const nuoviDebiti = r2(daPagare + speseAnticipate + prestitiAperti);
   return { pos, cash, libri, incasso, incassoNetto:r2(incasso-libri), costoPers, pagatiCassa, daPagare, speseTot, speseCassa, speseCarta, speseAnticipate, movNetto,
     prestitiIn, prestitiRipresi, prestitiAperti, debitiPagatiCassa, debitiPagatiAltro, uscitiContanti, nuoviDebiti,
-    fondoTrovato, contatoSet, contato, lasciato, variazione, cassaAttesa:null, diffCassa:null, quotaCash: incasso>0 ? cash/incasso : null,
+    fondoTrovato, contatoSet, contato, lasciato, variazione, cashSet, cassaAttesa, diffCassa, quotaCash: incasso>0 ? cash/incasso : null,
     incidenzaPers: incasso>0 ? costoPers/incasso : null };
 }
 /* ---------- debiti verso lo staff (dalle chiusure precedenti) ---------- */
@@ -511,8 +524,8 @@ function checks(c){
       if(p.dataScontrino && S.data && p.dataScontrino!==S.data && p.dataScontrino!==addDays(S.data,1)) a.push({lvl:"bad",t:lab+"lo scontrino è del "+p.dataScontrino+", non corrisponde alla serata del "+S.data+". Forse è la chiusura di un altro giorno, o la chiusura di ieri è saltata."});
     });
   }
-  const rg=c.contatoSet?cashRange():null;
-  if(rg && (c.cash<rg.lo || c.cash>rg.hi)) a.push({lvl:"warn",t:"Contanti incassati stasera: "+fmt(c.cash)+" €. Di solito di "+GIORNI_LUNGHI[rg.wd]+" sono tra "+fmt(rg.lo).replace(",00","")+" e "+fmt(rg.hi).replace(",00","")+" € (ultime "+rg.n+" serate). Riconta il cassetto e controlla che tutti i pagamenti in contanti siano segnati."});
+  const rg=c.cashSet?cashRange():null;
+  if(rg && (c.cash<rg.lo || c.cash>rg.hi)) a.push({lvl:"warn",t:"Contanti incassati stasera: "+fmt(c.cash)+" €. Di solito di "+GIORNI_LUNGHI[rg.wd]+" sono tra "+fmt(rg.lo).replace(",00","")+" e "+fmt(rg.hi).replace(",00","")+" € (ultime "+rg.n+" serate). Controlla di aver scritto bene i contanti incassati."});
   else if(!rg && c.quotaCash!=null && c.incasso>200 && (c.quotaCash<0.12 || c.quotaCash>0.55)) a.push({lvl:"warn",t:"I contanti sono il "+Math.round(c.quotaCash*100)+"% dell'incasso: di solito sono intorno al 25-30%. Ricontrolla il conteggio."});
   if(S.persone.filter(p=>p.ruolo==="staff").length===0) a.push({miss:true,lvl:"warn",t:"Nessuno staff indicato."});
   S.persone.forEach(p=>{ if(!String(p.nome).trim()) a.push({miss:true,lvl:"bad",t:"C'è una riga di "+p.ruolo+" senza nome."}); if(String(p.importo).trim()==="") a.push({miss:true,lvl:"warn",t:(p.nome||p.ruolo)+": manca il compenso (scrivi 0 se non dovuto)."});
@@ -520,9 +533,14 @@ function checks(c){
       else if(num(p.pagatoEuro)>num(p.importo)+0.004) a.push({lvl:"bad",t:(p.nome||p.ruolo)+": gli dai stasera più del compenso. Correggi l'importo o scegli \"Tutto dalla cassa\"."}); } });
   S.spese.forEach(s=>{ if(!String(s.descrizione).trim()||num(s.importo)===0) a.push({miss:true,lvl:"warn",t:"Una spesa è senza descrizione o importo."}); if(s.pagatoDa==="anticipo"&&!String(s.chi).trim()) a.push({miss:true,lvl:"warn",t:"Spesa \""+(s.descrizione||"")+"\" pagata di tasca: indica chi l'ha pagata."}); });
   if(String(S.fondoTrovato).trim()==="") a.push({miss:true,lvl:"warn",t:"Manca il fondo cassa trovato all'apertura."});
-  if(!c.contatoSet) a.push({miss:true,lvl:"bad",t:"Conta i contanti rimasti nel cassetto a fine serata: servono per calcolare i contanti incassati."});
+  if(!c.cashSet) a.push({miss:true,lvl:"bad",t:"Scrivi i contanti incassati stasera, subito sotto il POS."});
+  else if(c.cash<0) a.push({lvl:"bad",t:"I contanti incassati non possono essere negativi."});
+  if(!c.contatoSet) a.push({miss:true,lvl:"bad",t:"Conta i contanti rimasti nel cassetto a fine serata: servono per controllare che la cassa torni."});
   else {
-    if(c.cash<0) a.push({lvl:"bad",t:"I contanti incassati risultano negativi ("+fmt(c.cash)+" €): manca un'entrata, oppure un pagamento è segnato in contanti per sbaglio, oppure il conteggio del cassetto o del fondo trovato è sbagliato."});
+    if(c.diffCassa!=null){ const d=c.diffCassa, det=" (dovrebbero esserci "+fmt(c.cassaAttesa)+" €, hai contato "+fmt(c.contato)+" €).";
+      if(Math.abs(d)<0.01) a.push({lvl:"ok",t:"La cassa torna: nel cassetto c'è esattamente quello che dovrebbe esserci."});
+      else if(d>0) a.push({lvl:"bad",t:"La cassa non torna: nel cassetto ci sono "+fmt(d)+" € in più"+det+" Controlla i contanti incassati, il fondo trovato all'apertura e le entrate segnate."});
+      else a.push({lvl:"bad",t:"La cassa non torna: nel cassetto mancano "+fmt(-d)+" €"+det+" Controlla di aver segnato tutti i pagamenti in contanti (staff, spese, soldi ripresi, debiti pagati), i contanti incassati e il conteggio."}); }
     if(c.variazione<0) a.push({lvl:"info",t:"Stasera la cassa è scesa di "+fmt(-c.variazione)+" €: sono usciti più contanti di quanti ne sono entrati. Non è un errore, ma domani si parte con meno fondo."});
   }
   (S.prestiti||[]).forEach(x=>{ if(!String(x.nome).trim()) a.push({miss:true,lvl:"bad",t:"Soldi messi nel fondo: indica chi li ha messi."}); if(num(x.importo)<=0) a.push({miss:true,lvl:"warn",t:"Soldi messi nel fondo da "+(x.nome||"qualcuno")+": manca l'importo."}); if(x.ripreso==="parte" && num(x.importoRipreso)>num(x.importo)+0.004) a.push({lvl:"bad",t:(x.nome||"Qualcuno")+" ha ripreso più di quanto aveva messo nel fondo."}); });
@@ -655,19 +673,11 @@ function renderMov(){
 }
 function hasBlk(k){ return k==="libri"? String(S.libri).trim()!=="" : k==="tess"? (String(S.tessereN).trim()!==""||String(S.tessereE).trim()!=="") : k==="mov"? S.movimenti.length>0 : k==="note"? String(S.note||"").trim()!=="" : false; }
 function renderBlocks(){ document.querySelectorAll("[data-blk]").forEach(b=>{ const k=b.dataset.blk, open=openBlk.has(k)||hasBlk(k); $("blk-"+k).hidden=!open; b.hidden=open; }); }
-const TAGLI=[["500",500],["200",200],["100",100],["50",50],["20",20],["10",10],["5",5]];
-function renderTagli(){ const g=$("tagli-grid"); if(!g) return; S.tagli=S.tagli||{};
-  g.replaceChildren(...TAGLI.map(([k,v])=>h("label",{class:"f"},"Pezzi da "+k+" €",h("input",{class:"num",inputmode:"numeric",value:S.tagli[k]||"",placeholder:"0",oninput:e=>{ S.tagli[k]=e.target.value; applyTagli(); }}))),
-    h("label",{class:"f"},"Monete (€)",h("input",{class:"num",inputmode:"decimal",value:S.tagli.monete||"",placeholder:"0",oninput:e=>{ S.tagli.monete=e.target.value; applyTagli(); }})));
-  $("tagli").open=tagliTot()>0; showTagliTot(); }
-function tagliTot(){ const t=S.tagli||{}; return r2(TAGLI.reduce((a,[k,v])=>a+v*Math.round(num(t[k])),0)+num(t.monete)); }
-function showTagliTot(){ const e=$("tagli-tot"); if(e) e.textContent=tagliTot()>0?"Totale contato: "+fmt(tagliTot())+" € (l'ho scritto nel campo qui sopra).":"Scrivi quanti pezzi hai per ogni taglio: il totale va da solo nel campo qui sopra."; }
-function applyTagli(){ const t=tagliTot(); S.contato=t>0?String(t).replace(".",","):""; $("f-contato").value=S.contato; showTagliTot(); changed(); }
 function renderLists(){ renderPos(); renderPersone(); renderSpese(); renderMov(); renderDebiti(); renderIniziali(); renderPrestiti(); renderBlocks(); }
 function syncFields(){
   $("f-data").value=S.data||""; $("f-giorno").value=dayName(S.data);
   $("f-libri").value=S.libri; $("f-tess-n").value=S.tessereN; $("f-tess-e").value=S.tessereE;
-  $("f-fondo-trovato").value=S.fondoTrovato; $("f-contato").value=S.contato; $("f-note").value=S.note; renderTagli(); reviewed=false; $("view-form").classList.remove("sent"); $("sec-inviata").hidden=true;
+  $("f-fondo-trovato").value=S.fondoTrovato; $("f-contato").value=S.contato; $("f-cash").value=S.cash; $("f-note").value=S.note; reviewed=false; $("view-form").classList.remove("sent"); $("sec-inviata").hidden=true;
 }
 function prefillFondo(){
   if(loadedFrom || S.fondoAuto===false || String(S.fondoTrovato).trim()!=="" || !S.data) return;
@@ -685,11 +695,11 @@ function renderSummary(){
     e.replaceChildren(...(sg?[h("button",{class:"btn small",type:"button",style:"border-color:var(--warn);color:var(--warn)",text:"Forse intendevi "+sg+"? Tocca per correggere",onclick:()=>{ p.nome=sg; renderLists(); changed(); }})]:[])); });
   S.persone.forEach((p,i)=>{ const e=$("pers-rest-"+i); if(e){ const r=residuoPers(p); e.textContent= r>0.004 ? "Restano "+fmt(r)+" € a debito verso "+(String(p.nome).trim()||"questa persona")+": li trovi nei debiti verso lo staff delle prossime sere." : ""; } });
   (S.prestiti||[]).forEach((x,i)=>{ const e=$("prest-rest-"+i); if(e) e.textContent="Restano "+fmt(r2(num(x.importo)-prestitoRipreso(x)))+" € da restituire a "+(String(x.nome).trim()||"questa persona")+": li trovi nei debiti verso lo staff delle prossime sere."; });
-  const cv=c.contatoSet?fmt(c.cash):""; $("f-cash2").value=cv; $("f-var").value=c.variazione==null?"":(c.variazione>=0?"+":"−")+fmt(Math.abs(c.variazione));
+  $("inc-pos").textContent=fmt(c.pos); $("inc-cash").textContent=c.cashSet?fmt(c.cash):"—"; $("inc-tot").textContent=fmt(c.incasso)+" €"; $("f-atteso").value=c.cashSet?fmt(c.cassaAttesa):""; { const fd=$("f-diff"); fd.value=c.diffCassa==null?"":Math.abs(c.diffCassa)<0.01?"torna":(c.diffCassa>0?"+":"−")+fmt(Math.abs(c.diffCassa)); fd.style.color=c.diffCassa==null?"":Math.abs(c.diffCassa)<0.01?"var(--ok)":"var(--bad)"; }
   $("f-giorno").value=dayName(S.data);
   const kv=$("kv"); kv.replaceChildren();
   const row=(k,v,strong)=>{ kv.append(h("div",{class:strong?"strong":null,text:k}),h("div",{class:"v"+(strong?" strong":""),text:v})); };
-  row("POS",fmt(c.pos)); row("Contanti",c.contatoSet?fmt(c.cash):"—"); row("Incasso serata",fmt(c.incasso)+" €",true);
+  row("POS",fmt(c.pos)); row("Contanti",c.cashSet?fmt(c.cash):"—"); row("Incasso serata",fmt(c.incasso)+" €",true);
   if(c.libri) row("di cui libri conto terzi","−"+fmt(c.libri));
   kv.append(h("hr"));
   row("Staff, DJ, artisti",fmt(c.costoPers)); row("di cui pagati in contanti dalla cassa",fmt(c.pagatiCassa)); row("di cui restano a debito",fmt(c.daPagare));
@@ -699,14 +709,16 @@ function renderSummary(){
   if(c.nuoviDebiti) row("Nuovi debiti verso lo staff",fmt(c.nuoviDebiti));
   kv.append(h("hr"));
   row("Cassetto all'apertura",fmt(c.fondoTrovato)); if(c.prestitiIn) row("+ soldi messi di tasca",fmt(c.prestitiIn));
+  row("+ contanti incassati",c.cashSet?fmt(c.cash):"—");
   row("− usciti in contanti",fmt(c.uscitiContanti)); if(c.movNetto) row("± altri movimenti",(c.movNetto>0?"+":"")+fmt(c.movNetto));
-  row("Cassetto a fine serata",c.contatoSet?fmt(c.contato):"da contare",true);
-  row("Contanti incassati (calcolati)",c.contatoSet?fmt(c.cash):"—",true);
+  row("Dovrebbero esserci",fmt(c.cassaAttesa),true);
+  row("Contati a fine serata",c.contatoSet?fmt(c.contato):"da contare",true);
+  row("Differenza",c.diffCassa==null?"—":Math.abs(c.diffCassa)<0.01?"torna":(c.diffCassa>0?"+":"−")+fmt(Math.abs(c.diffCassa)),true);
   const tile=(lab,v,sub)=>h("div",null,h("span",{text:lab}),h("b",{text:v}),sub?h("small",{text:sub}):null);
-  $("big3").replaceChildren(tile("Incasso serata",fmt(c.incasso)+" €","POS "+fmt(c.pos)+" · contanti "+(c.contatoSet?fmt(c.cash):"—")),
+  $("big3").replaceChildren(tile("Incasso serata",fmt(c.incasso)+" €","POS "+fmt(c.pos)+" · contanti "+(c.cashSet?fmt(c.cash):"—")),
     tile("Fondo per domani",c.contatoSet?fmt(c.contato)+" €":"—",c.contatoSet?"resta nel cassetto":"cassetto da contare"),
     tile("Nuovi debiti staff",fmt(c.nuoviDebiti)+" €",c.debitiPagatiCassa+c.debitiPagatiAltro>0?"saldati "+fmt(r2(c.debitiPagatiCassa+c.debitiPagatiAltro)):null));
-  const showAll=reviewed||c.contatoSet;
+  const showAll=reviewed||(c.contatoSet&&c.cashSet);
   const vis=al.filter(x=>showAll||!x.miss);
   const ul=$("alerts"); ul.replaceChildren(...vis.map(x=>h("li",{class:x.lvl==="warn"?null:x.lvl,text:x.t})));
   const nb=al.filter(x=>x.lvl==="bad").length, nw=al.filter(x=>x.lvl==="warn").length; // "info" non conta come avviso
@@ -759,9 +771,8 @@ function serialize(c,al){
     movimenti:S.movimenti.map(m=>({descrizione:String(m.descrizione).trim(),importo:r2(num(m.importo)),verso:m.verso})),
     prestiti:(S.prestiti||[]).filter(x=>String(x.nome).trim()||num(x.importo)).map(x=>({nome:String(x.nome).trim(),importo:r2(num(x.importo)),ripreso:x.ripreso,ripresoEuro:r2(prestitoRipreso(x))})),
     pagamentiDebiti:(S.pagamentiDebiti||[]).filter(x=>num(x.importo)>0).map(x=>({nome:String(x.nome).trim(),importo:r2(num(x.importo)),modo:x.modo==="altro"?"altro":"cassa"})),
-    conteggioTagli:tagliTot()>0?Object.assign({},S.tagli):null,
     fondoTrovato:r2(c.fondoTrovato), contato:c.contatoSet?r2(c.contato):null, fondoLasciato:r2(c.lasciato), note:String(S.note||"").trim(),
-    calcoli:{pos:c.pos,incasso:c.incasso,incassoNetto:c.incassoNetto,costoPersonale:c.costoPers,pagatiCassa:c.pagatiCassa,daPagare:c.daPagare,speseTot:c.speseTot,speseCassa:c.speseCassa,speseAnticipate:c.speseAnticipate,movimentiNetto:c.movNetto,speseCarta:c.speseCarta,prestitiMessi:c.prestitiIn,prestitiRipresi:c.prestitiRipresi,debitiPagatiCassa:c.debitiPagatiCassa,debitiPagatiAltro:c.debitiPagatiAltro,nuoviDebiti:c.nuoviDebiti,variazioneCassa:c.variazione,cassaAttesa:null,differenzaCassa:null,quotaCash:c.quotaCash==null?null:Math.round(c.quotaCash*1000)/1000},
+    calcoli:{pos:c.pos,incasso:c.incasso,incassoNetto:c.incassoNetto,costoPersonale:c.costoPers,pagatiCassa:c.pagatiCassa,daPagare:c.daPagare,speseTot:c.speseTot,speseCassa:c.speseCassa,speseAnticipate:c.speseAnticipate,movimentiNetto:c.movNetto,speseCarta:c.speseCarta,prestitiMessi:c.prestitiIn,prestitiRipresi:c.prestitiRipresi,debitiPagatiCassa:c.debitiPagatiCassa,debitiPagatiAltro:c.debitiPagatiAltro,nuoviDebiti:c.nuoviDebiti,variazioneCassa:c.variazione,cassaAttesa:c.cassaAttesa,differenzaCassa:c.diffCassa,quotaCash:c.quotaCash==null?null:Math.round(c.quotaCash*1000)/1000},
     avvisi:al.filter(x=>x.lvl!=="ok").map(x=>({livello:x.lvl,testo:x.t})),
     inviataDa:myId||null, inviataIl:new Date().toISOString()
   });
@@ -798,6 +809,7 @@ function riassunto(doc){
   if(k.nuoviDebiti) L.push("Nuovi debiti verso lo staff: "+fmt(k.nuoviDebiti)+" €");
   if(k.debitiPagatiCassa||k.debitiPagatiAltro) L.push("Debiti saldati: "+fmt(r2((k.debitiPagatiCassa||0)+(k.debitiPagatiAltro||0)))+" €");
   L.push("Fondo lasciato nel cassetto: "+fmt(doc.fondoLasciato)+" €");
+  if(k.differenzaCassa!=null) L.push(Math.abs(k.differenzaCassa)<0.01?"Cassa: torna":"Cassa: non torna, "+(k.differenzaCassa>0?"+":"−")+fmt(Math.abs(k.differenzaCassa))+" €");
   const av=(doc.avvisi||[]).filter(a=>a.livello!=="info"); if(av.length) L.push("Da controllare: "+av.map(a=>a.testo).join(" / "));
   if(doc.note) L.push("Note: "+doc.note);
   return L.join("\n");
@@ -823,7 +835,7 @@ function fromDoc(d){
   s.prestiti=(d.prestiti||[]).map(x=>({nome:x.nome||"",importo:t(x.importo),ripreso:x.ripreso||"tutto",importoRipreso:x.ripreso==="parte"?t(x.ripresoEuro):""}));
   s.pagamentiDebiti=(d.pagamentiDebiti||[]).map(x=>({nome:x.nome||"",importo:t(x.importo),modo:x.modo||"cassa"}));
   s.fondoTrovato=d.fondoTrovato==null?"":String(d.fondoTrovato).replace(".",","); s.contato=d.contato==null?"":String(d.contato).replace(".",",");
-  s.fondoLasciato=d.fondoLasciato==null?"":String(d.fondoLasciato).replace(".",","); s.note=d.note||""; s.tagli=d.conteggioTagli||{}; s.autoMe=true;
+  s.fondoLasciato=d.fondoLasciato==null?"":String(d.fondoLasciato).replace(".",","); s.note=d.note||""; s.autoMe=true;
   return s;
 }
 async function openDoc(d){
@@ -890,9 +902,8 @@ $("btn-nuova").onclick=()=>{ if(!resetArmed){ resetArmed=true; $("btn-nuova").te
   resetArmed=false; $("btn-nuova").textContent="Svuota e inizia una nuova chiusura"; nuovaChiusura(); };
 function nuovaChiusura(){ S=blank(); loadedFrom=null; existing=archive.get(S.data)||null; openBlk.clear(); try{localStorage.removeItem(DRAFT_KEY);}catch(e){} syncFields(); renderLists(); renderSummary(); window.scrollTo(0,0); }
 const bind=(id,key)=>$(id).addEventListener("input",e=>{ S[key]=e.target.value; changed(); });
-bind("f-libri","libri"); bind("f-tess-n","tessereN"); bind("f-tess-e","tessereE");
+bind("f-cash","cash"); bind("f-libri","libri"); bind("f-tess-n","tessereN"); bind("f-tess-e","tessereE");
 bind("f-fondo-trovato","fondoTrovato"); $("f-fondo-trovato").addEventListener("input",()=>{ S.fondoAuto=false; }); bind("f-contato","contato"); bind("f-note","note");
-$("f-contato").addEventListener("input",()=>{ if(tagliTot()>0){ S.tagli={}; renderTagli(); } });
 $("f-data").addEventListener("change",e=>{ S.data=e.target.value; existing=archive.get(S.data)||null; if(loadedFrom && loadedFrom!==S.data) loadedFrom=null; renderDebiti(); changed(); });
 $("f-nopos").addEventListener("change",e=>{ S.nopos=e.target.checked; renderLists(); changed(); });
 $("add-pos").onclick=()=>{ S.pos.push(newPos()); renderLists(); changed(); };

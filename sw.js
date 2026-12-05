@@ -1,5 +1,5 @@
 /* Service worker: tiene in cache i file dell'app per aprirla anche senza rete. I dati non passano da qui. */
-const CACHE = "baronato-v15";
+const CACHE = "baronato-v16";
 const FILES = ["./", "./index.html", "./admin.html", "./core.js", "./config.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
