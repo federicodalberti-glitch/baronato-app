@@ -81,7 +81,10 @@ input.auto{background:var(--accent-soft)}
 .alerts li{font-size:13.5px;padding:8px 10px;border-radius:8px;border-left:4px solid var(--warn);background:var(--warn-soft)}
 .alerts li.bad{border-left-color:var(--bad);background:var(--bad-soft)}
 .alerts li.info{border-left-color:var(--line);background:var(--surface)}
-.debt .who{font-weight:600}
+.debt .who,#iniziali-box .who{font-weight:600}
+#iniziali-box details{border:1px dashed var(--line);border-radius:10px;padding:10px}
+#iniziali-box summary{cursor:pointer;font-weight:600;color:var(--accent)}
+#iniziali-box .det{font-size:12.5px;color:var(--muted)}
 .debt .det{font-size:12.5px;color:var(--muted)}
 .alerts li.ok{border-left-color:var(--ok);background:var(--ok-soft)}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
@@ -221,6 +224,7 @@ section.card.login h2{font-family:var(--display);font-weight:400;color:var(--acc
     <section class="card" id="sec-debiti">
       <h2>Debiti verso lo staff <span class="sum" id="sum-debiti">0,00</span></h2>
       <div id="debiti-list" class="list"></div>
+      <div id="iniziali-box" class="list" hidden></div>
       <p class="hint">Compensi da pagare, spese anticipate e soldi messi nel fondo delle sere precedenti. Se stasera ne paghi una parte, scrivi quanto: il resto rimane in elenco.</p>
     </section>
 
@@ -350,17 +354,22 @@ function compute(){
 }
 /* ---------- debiti verso lo staff (dalle chiusure precedenti) ---------- */
 let DEBT_DOCS=null; // nell'app per lo staff arrivano dal server; altrimenti si usa l'archivio
+let INIZIALI=[];    // saldi di partenza inseriti da un amministratore: {id, situazioneAl, nome, importo, causale}
+const DEBT_API={ save:null, del:null, isAdmin:()=>false }; // l'app collegata allo script li imposta
 const nk=n=>String(n||"").trim().toLowerCase();
 function openDebts(){
-  const docs=(DEBT_DOCS||[...archive.values()]).filter(d=>d && d.fonte!=="storico" && d.data!==S.data);
-  const m=new Map(); const get=n=>{ const k=nk(n); if(!m.has(k)) m.set(k,{nome:String(n).trim(),compensi:0,anticipi:0,fondo:0,pagati:0}); return m.get(k); };
+  // con i saldi di partenza contano solo le chiusure successive alla data della situazione
+  const cut=INIZIALI.reduce((a,x)=>x.situazioneAl>a?x.situazioneAl:a,"");
+  const docs=(DEBT_DOCS||[...archive.values()]).filter(d=>d && d.fonte!=="storico" && d.data!==S.data && (!cut || d.data>cut));
+  const m=new Map(); const get=n=>{ const k=nk(n); if(!m.has(k)) m.set(k,{nome:String(n).trim(),iniziale:0,compensi:0,anticipi:0,fondo:0,pagati:0}); return m.get(k); };
+  INIZIALI.forEach(x=>{ get(x.nome).iniziale+=num(x.importo); });
   docs.forEach(d=>{
     (d.persone||[]).forEach(p=>{ if(p.pagato==="da_pagare" && p.nome) get(p.nome).compensi+=num(p.importo); });
     (d.spese||[]).forEach(x=>{ if(x.pagatoDa==="anticipo" && x.chi) get(x.chi).anticipi+=num(x.importo); });
     (d.prestiti||[]).forEach(x=>{ const r=num(x.importo)-num(x.ripresoEuro); if(x.nome && r>0.004) get(x.nome).fondo+=r; });
     (d.pagamentiDebiti||[]).forEach(x=>{ if(x.nome) get(x.nome).pagati+=num(x.importo); });
   });
-  return [...m.values()].map(x=>Object.assign(x,{saldo:r2(x.compensi+x.anticipi+x.fondo-x.pagati)})).filter(x=>x.saldo>0.004).sort((a,b)=>a.nome.localeCompare(b.nome,"it"));
+  return [...m.values()].map(x=>Object.assign(x,{saldo:r2(x.iniziale+x.compensi+x.anticipi+x.fondo-x.pagati)})).filter(x=>x.saldo>0.004).sort((a,b)=>a.nome.localeCompare(b.nome,"it"));
 }
 function renderDebiti(){
   const box=$("debiti-list"); box.replaceChildren();
@@ -372,7 +381,7 @@ function renderDebiti(){
     tot+=d.saldo;
     let pg=S.pagamentiDebiti.find(x=>nk(x.nome)===nk(d.nome));
     const ensure=()=>{ if(!pg){ pg={nome:d.nome,importo:"",modo:"cassa"}; S.pagamentiDebiti.push(pg); } return pg; };
-    const det=[d.compensi?"compensi "+fmt(d.compensi):"",d.anticipi?"spese anticipate "+fmt(d.anticipi):"",d.fondo?"soldi messi nel fondo "+fmt(d.fondo):"",d.pagati?"già pagati "+fmt(d.pagati):""].filter(Boolean).join(" · ");
+    const det=[d.iniziale?"saldo di partenza "+fmt(d.iniziale):"",d.compensi?"compensi "+fmt(d.compensi):"",d.anticipi?"spese anticipate "+fmt(d.anticipi):"",d.fondo?"soldi messi nel fondo "+fmt(d.fondo):"",d.pagati?"già pagati "+fmt(d.pagati):""].filter(Boolean).join(" · ");
     const inp=moneyInput(pg?pg.importo:"",v=>{ ensure().importo=v; },{placeholder:"0"});
     box.append(h("div",{class:"item debt"},
       h("div",null,h("div",{class:"who",text:d.nome+": "+fmt(d.saldo)+" €"}),h("div",{class:"det",text:det})),
@@ -381,6 +390,24 @@ function renderDebiti(){
       h("div",{class:"sub"},seg([["cassa","Contanti dalla cassa"],["altro","Bonifico / altro"]],pg?pg.modo:"cassa",v=>ensure().modo=v))));
   });
   $("sum-debiti").textContent=fmt(r2(tot));
+}
+function renderIniziali(){
+  const box=$("iniziali-box"); if(!box) return; box.replaceChildren();
+  if(!DEBT_API.save || !DEBT_API.isAdmin()){ box.hidden=true; return; } box.hidden=false;
+  const ieri=addDays(isoDate(new Date()),-1);
+  const det=h("details",{open:INIZIALI.length===0}); det.append(h("summary",{text:"Saldi di partenza (solo amministratori)"}));
+  det.append(h("p",{class:"hint",text:"Scrivi quanto il Baronato deve oggi a ciascuno, alla data indicata. Da quel giorno in poi l'app aggiorna i saldi con le chiusure: quelle precedenti non contano più per i debiti."}));
+  INIZIALI.forEach(x=>det.append(h("div",{class:"item"},
+    h("div",null,h("div",{class:"who",text:x.nome+": "+fmt(num(x.importo))+" €"}),h("div",{class:"det",text:"situazione al "+x.situazioneAl.split("-").reverse().join("/")+(x.causale?" · "+x.causale:"")})),
+    h("span"),h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:async()=>{ try{ INIZIALI=await DEBT_API.del(x.id); renderLists(); changed(); toast("Saldo tolto."); }catch(e){ toast("Non riesco a togliere il saldo: "+(e.message||"errore")); } }}))));
+  const fn=h("input",{list:"dl-nomi",placeholder:"Nome"}), fi=moneyInput("",()=>{}), fc=h("input",{placeholder:"Causale (facoltativa), es. compensi ottobre"}), fd=h("input",{type:"date",value:INIZIALI[0]?INIZIALI[0].situazioneAl:ieri});
+  const add=h("button",{class:"btn small",type:"button",text:"Aggiungi saldo",onclick:async()=>{
+    const rec={nome:fn.value.trim(),importo:r2(num(fi.value)),causale:fc.value.trim(),situazioneAl:fd.value};
+    if(!rec.nome||!(rec.importo>0)||!rec.situazioneAl){ toast("Servono nome, importo e data."); return; }
+    add.disabled=true; try{ INIZIALI=await DEBT_API.save(rec); renderLists(); changed(); toast("Saldo di partenza salvato."); }catch(e){ add.disabled=false; toast("Non riesco a salvare: "+(e.message||"errore")); } }});
+  det.append(h("div",{class:"item"},h("label",{class:"f"},"Chi",fn),h("label",{class:"f"},"€",fi),h("span"),
+    h("div",{class:"sub"},h("label",{class:"f",style:"flex:1;min-width:140px"},"Situazione al",fd),h("label",{class:"f",style:"flex:2;min-width:180px"},"Causale",fc),add)));
+  box.append(det);
 }
 function renderPrestiti(){
   const box=$("prestiti-list"); box.replaceChildren();
@@ -506,7 +533,7 @@ function renderMov(){
       h("div",{class:"sub"},seg([["uscita","Uscito dalla cassa"],["entrata","Entrato in cassa"]],m.verso,v=>m.verso=v))));
   });
 }
-function renderLists(){ renderPos(); renderPersone(); renderSpese(); renderMov(); renderDebiti(); renderPrestiti(); }
+function renderLists(){ renderPos(); renderPersone(); renderSpese(); renderMov(); renderDebiti(); renderIniziali(); renderPrestiti(); }
 function syncFields(){
   $("f-data").value=S.data||""; $("f-giorno").value=dayName(S.data);
   $("f-cash").value=S.cash; $("f-libri").value=S.libri; $("f-tess-n").value=S.tessereN; $("f-tess-e").value=S.tessereE;
@@ -693,7 +720,7 @@ $("btn-nuova").onclick=()=>{ if(!resetArmed){ resetArmed=true; $("btn-nuova").te
 const bind=(id,key)=>$(id).addEventListener("input",e=>{ S[key]=e.target.value; changed(); });
 bind("f-libri","libri"); bind("f-tess-n","tessereN"); bind("f-tess-e","tessereE");
 bind("f-fondo-trovato","fondoTrovato"); $("f-fondo-trovato").addEventListener("input",()=>{ S.fondoAuto=false; }); bind("f-contato","contato"); bind("f-note","note");
-$("f-data").addEventListener("change",e=>{ S.data=e.target.value; existing=archive.get(S.data)||null; if(loadedFrom && loadedFrom!==S.data) loadedFrom=null; changed(); });
+$("f-data").addEventListener("change",e=>{ S.data=e.target.value; existing=archive.get(S.data)||null; if(loadedFrom && loadedFrom!==S.data) loadedFrom=null; renderDebiti(); changed(); });
 $("f-nopos").addEventListener("change",e=>{ S.nopos=e.target.checked; renderLists(); changed(); });
 $("add-pos").onclick=()=>{ S.pos.push(newPos()); renderLists(); changed(); };
 document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{ const r=b.dataset.add; S.persone.push({nome:"",ruolo:r,importo:"",pagato:r==="staff"?"cassa":"da_pagare",turno:"intero"}); renderLists(); changed(); const ins=$("persone-list").querySelectorAll("input[list]"); ins[ins.length-1]?.focus(); });
@@ -712,8 +739,12 @@ async function loadArchive(force){
   try{ const r=await B.call("listChiusure"); archive.clear(); r.chiusure.forEach(d=>{ if(d&&d.data) archive.set(d.data,d); }); archLoadedAt=Date.now();
     existing=archive.get(S.data)||null; if(loadedFrom && existing) loadedFrom=S.data; renderSummary(); if(!$("view-arch").hidden) renderArchive();
     const dl=$("dl-nomi"); if(dl) dl.replaceChildren(...nameList().map(n=>h("option",{value:n})));
-    try{ const dr=await B.call("debiti"); DEBT_DOCS=dr.chiusure; }catch(e){ DEBT_DOCS=null; } // script vecchio: si usa l'archivio
-    renderDebiti(); renderSummary();
+    try{ const dr=await B.call("debiti"); DEBT_DOCS=dr.chiusure; INIZIALI=dr.iniziali||[];
+      if(dr.iniziali){ DEBT_API.isAdmin=()=>!!(me&&me.ruolo==="admin");
+        DEBT_API.save=async rec=>(await B.call("saveDebitoIniziale",{doc:rec})).iniziali;
+        DEBT_API.del=async id=>(await B.call("deleteDebitoIniziale",{id})).iniziali; } }
+    catch(e){ DEBT_DOCS=null; } // script vecchio: si usa l'archivio
+    renderDebiti(); renderIniziali(); renderSummary();
   }catch(e){ if(e.code==="offline") { const o=$("offline"); o.textContent="Sei offline: l'archivio non si aggiorna, ma puoi compilare e inviare (parte appena torna la rete)."; o.hidden=false; } }
   finally{ archLoading=false; }
 }

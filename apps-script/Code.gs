@@ -12,13 +12,14 @@
  *  - Sessioni:   token di accesso (si rinnovano a ogni login)
  */
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var TOKEN_DAYS = 120;
 var STAFF_ARCHIVE_DAYS = 45;   // lo staff vede solo le ultime serate; gli admin vedono tutto
 
 var CH_COLS = ['data','giorno','fonte','pos','cash','incasso','tessere_n','tessere_euro','libri_pos','staff',
   'costo_personale','pagati_cassa','da_pagare','spese','spese_anticipate','fondo_trovato','contato','fondo_lasciato',
   'busta','differenza_cassa','avvisi','note','inviata_da','inviata_il','versione','foto','json'];
+var INI_COLS = ['id','situazione_al','nome','importo','causale','creato_da','creato_il'];
 var MOV_COLS = ['id','data','tipo','controparte','categoria','competenza','descrizione','importo','iva','numero',
   'stato','scadenza','metodo','data_pagamento','socio','restituito','note','allegato','creato_da','aggiornato_il','json'];
 
@@ -29,6 +30,7 @@ function setup() {
   ensureSheet_(ss, 'Log', ['quando','chi','azione','data','json']);
   ensureSheet_(ss, 'Movimenti', MOV_COLS);
   ensureSheet_(ss, 'Sessioni', ['token','nome','ruolo','scade']);
+  ensureSheet_(ss, 'DebitiIniziali', INI_COLS);
   var u = ss.getSheetByName('Utenti');
   if (u.getLastRow() < 2) {
     u.appendRow(['Federico', String(randomPin_()), 'admin', 'SI']);
@@ -61,6 +63,8 @@ function doPost(e) {
       case 'saveChiusura': lock.waitLock(20000); return json_(saveChiusura_(s, req.doc, req.foto || []));
       case 'listChiusure': return json_(listChiusure_(s));
       case 'debiti': return json_(debiti_());
+      case 'saveDebitoIniziale': requireAdmin_(s); lock.waitLock(20000); return json_(saveDebitoIniziale_(s, req.doc));
+      case 'deleteDebitoIniziale': requireAdmin_(s); lock.waitLock(20000); return json_(deleteDebitoIniziale_(s, req.id));
       case 'getFoto': return json_(getFoto_(req.id));
       case 'saveMovimento': requireAdmin_(s); lock.waitLock(20000); return json_(saveMovimento_(s, req.doc, req.allegato));
       case 'deleteMovimento': requireAdmin_(s); lock.waitLock(20000); return json_(deleteMovimento_(s, req.id));
@@ -166,7 +170,30 @@ function debiti_() {
       spese: (d.spese || []).filter(function (x) { return x.pagatoDa === 'anticipo'; }).map(function (x) { return { chi: x.chi, pagatoDa: x.pagatoDa, importo: x.importo }; }),
       prestiti: d.prestiti || [], pagamentiDebiti: d.pagamentiDebiti || [] });
   });
-  return { ok: true, chiusure: out };
+  return { ok: true, chiusure: out, iniziali: listIniziali_() };
+}
+/* Saldi di partenza dei debiti verso lo staff, inseriti a mano da un amministratore. */
+function iniSheet_() { return ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'DebitiIniziali', INI_COLS); }
+function listIniziali_() {
+  var sh = iniSheet_(); if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, INI_COLS.length).getValues().map(function (r) {
+    return { id: String(r[0]), situazioneAl: fmtDate_(r[1]), nome: String(r[2]), importo: Number(r[3]) || 0, causale: String(r[4] || '') };
+  }).filter(function (x) { return x.id && x.nome; });
+}
+function saveDebitoIniziale_(s, d) {
+  if (!d || !String(d.nome || '').trim() || !(Number(d.importo) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(d.situazioneAl || '')) return { ok: false, error: 'dati_non_validi' };
+  var sh = iniSheet_(), id = 'ini_' + Date.now().toString(36);
+  sh.appendRow([id, d.situazioneAl, String(d.nome).trim(), Number(d.importo), String(d.causale || '').trim(), s.nome, new Date()]);
+  sheet_('Log').appendRow([new Date(), s.nome, 'debito iniziale', d.situazioneAl, JSON.stringify(d)]);
+  return { ok: true, iniziali: listIniziali_() };
+}
+function deleteDebitoIniziale_(s, id) {
+  var sh = iniSheet_(), ids = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).getValues();
+  for (var i = 1; i < ids.length; i++) if (String(ids[i][0]) === id) {
+    sheet_('Log').appendRow([new Date(), s.nome, 'elimina debito iniziale', '', JSON.stringify(sh.getRange(i + 1, 1, 1, INI_COLS.length).getValues()[0])]);
+    sh.deleteRow(i + 1); return { ok: true, iniziali: listIniziali_() };
+  }
+  return { ok: false, error: 'non_trovato' };
 }
 function getFoto_(id) {
   var f = DriveApp.getFileById(id);
