@@ -59,7 +59,7 @@ input.auto{background:var(--accent-soft)}
 .list{display:grid;gap:8px}
 .item{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .item .sub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{font:inherit;font-size:12.5px;border:0;background:var(--surface);color:var(--muted);padding:6px 9px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .adds{display:flex;flex-wrap:wrap;gap:8px}
@@ -204,7 +204,7 @@ section.card.login h2{font-family:var(--display);font-weight:400;color:var(--acc
         <button class="btn ghost small" data-add="dj">+ DJ</button>
         <button class="btn ghost small" data-add="artista">+ Artista</button>
       </div>
-      <p class="hint">"Contanti dalla cassa" vuol dire che i soldi sono usciti dal cassetto stasera. "Da pagare" resta come debito da saldare.</p>
+      <p class="hint">Scrivi il compenso intero di ognuno. Poi scegli: "Tutto dalla cassa" se lo paghi stasera in contanti, "In parte" se gli dai solo una parte (il resto va a debito da solo), "Niente stasera" se resta tutto a debito.</p>
     </section>
 
     <section class="card" id="sec-spese">
@@ -322,14 +322,17 @@ function posTot(p){ return r2(p.circuiti.reduce((a,c)=>a+num(c.importo),0)); }
 // "carta baro", "carta Baronato", "bancomat baronato"...: è la carta del conto, non un anticipo di qualcuno
 const IS_CARTA_BARONATO=/\b(carta|bancomat|pos|conto)\b.*\bbaro(nato)?\b|\bbaro(nato)?\b.*\b(carta|bancomat|conto)\b|^\s*carta\s*$/i;
 function metodoSpesa(x){ return x.pagatoDa==="anticipo" && IS_CARTA_BARONATO.test(String(x.chi||"")) ? "carta" : x.pagatoDa; }
+// compenso staff: quanto esce stasera dalla cassa e quanto resta a debito
+function pagatoOraPers(p){ const imp=num(p.importo); if(p.pagato==="cassa") return imp; if(p.pagato==="parte") return Math.min(Math.max(num(p.pagatoEuro),0),imp); return 0; }
+function residuoPers(p){ const imp=num(p.importo); if(p.pagato==="da_pagare") return imp; if(p.pagato==="parte") return r2(Math.max(imp-Math.max(num(p.pagatoEuro),0),0)); return 0; }
 function prestitoRipreso(x){ const imp=num(x.importo); return x.ripreso==="tutto"? imp : x.ripreso==="parte"? Math.min(imp,num(x.importoRipreso)) : 0; }
 function compute(){
   const pos = S.nopos ? 0 : r2(S.pos.reduce((a,p)=>a+posTot(p),0));
   const libri=num(S.libri);
   const persone = S.persone.map(p=>({...p, imp:num(p.importo)}));
   const costoPers = r2(persone.reduce((a,p)=>a+p.imp,0));
-  const pagatiCassa = r2(persone.filter(p=>p.pagato==="cassa").reduce((a,p)=>a+p.imp,0));
-  const daPagare = r2(persone.filter(p=>p.pagato==="da_pagare").reduce((a,p)=>a+p.imp,0));
+  const pagatiCassa = r2(persone.reduce((a,p)=>a+pagatoOraPers(p),0));
+  const daPagare = r2(persone.reduce((a,p)=>a+residuoPers(p),0));
   const speseTot = r2(S.spese.reduce((a,s)=>a+num(s.importo),0));
   const speseCassa = r2(S.spese.filter(s=>metodoSpesa(s)==="cassa").reduce((a,s)=>a+num(s.importo),0));
   const speseCarta = r2(S.spese.filter(s=>metodoSpesa(s)==="carta").reduce((a,s)=>a+num(s.importo),0));
@@ -367,7 +370,7 @@ function openDebts(){
   const m=new Map(); const get=n=>{ const k=nk(n); if(!m.has(k)) m.set(k,{nome:String(n).trim(),iniziale:0,compensi:0,anticipi:0,fondo:0,pagati:0}); return m.get(k); };
   INIZIALI.forEach(x=>{ get(x.nome).iniziale+=num(x.importo); });
   docs.forEach(d=>{
-    (d.persone||[]).forEach(p=>{ if(p.pagato==="da_pagare" && p.nome) get(p.nome).compensi+=num(p.importo); });
+    (d.persone||[]).forEach(p=>{ const r=residuoPers(p); if(r>0.004 && p.nome) get(p.nome).compensi+=r; });
     (d.spese||[]).forEach(x=>{ if(metodoSpesa(x)==="anticipo" && x.chi) get(x.chi).anticipi+=num(x.importo); });
     (d.prestiti||[]).forEach(x=>{ const r=num(x.importo)-num(x.ripresoEuro); if(x.nome && r>0.004) get(x.nome).fondo+=r; });
     (d.pagamentiDebiti||[]).forEach(x=>{ if(x.nome) get(x.nome).pagati+=num(x.importo); });
@@ -441,7 +444,9 @@ function checks(c){
   }
   if(c.quotaCash!=null && c.incasso>200 && (c.quotaCash<0.12 || c.quotaCash>0.55)) a.push({lvl:"warn",t:"I contanti sono il "+Math.round(c.quotaCash*100)+"% dell'incasso: di solito sono intorno al 25-30%. Ricontrolla il conteggio."});
   if(S.persone.filter(p=>p.ruolo==="staff").length===0) a.push({lvl:"warn",t:"Nessuno staff indicato."});
-  S.persone.forEach(p=>{ if(!String(p.nome).trim()) a.push({lvl:"bad",t:"C'è una riga di "+p.ruolo+" senza nome."}); if(String(p.importo).trim()==="") a.push({lvl:"warn",t:(p.nome||p.ruolo)+": manca il compenso (scrivi 0 se non dovuto)."}); });
+  S.persone.forEach(p=>{ if(!String(p.nome).trim()) a.push({lvl:"bad",t:"C'è una riga di "+p.ruolo+" senza nome."}); if(String(p.importo).trim()==="") a.push({lvl:"warn",t:(p.nome||p.ruolo)+": manca il compenso (scrivi 0 se non dovuto)."});
+    if(p.pagato==="parte"){ if(String(p.pagatoEuro??"").trim()==="") a.push({lvl:"warn",t:(p.nome||p.ruolo)+": hai scelto \"In parte\", scrivi quanto gli dai stasera."});
+      else if(num(p.pagatoEuro)>num(p.importo)+0.004) a.push({lvl:"bad",t:(p.nome||p.ruolo)+": gli dai stasera più del compenso. Correggi l'importo o scegli \"Tutto dalla cassa\"."}); } });
   S.spese.forEach(s=>{ if(!String(s.descrizione).trim()||num(s.importo)===0) a.push({lvl:"warn",t:"Una spesa è senza descrizione o importo."}); if(s.pagatoDa==="anticipo"&&!String(s.chi).trim()) a.push({lvl:"warn",t:"Spesa \""+(s.descrizione||"")+"\" pagata di tasca: indica chi l'ha pagata."}); });
   if(String(S.fondoTrovato).trim()==="") a.push({lvl:"warn",t:"Manca il fondo cassa trovato all'apertura."});
   if(!c.contatoSet) a.push({lvl:"bad",t:"Conta i contanti rimasti nel cassetto a fine serata: servono per calcolare i contanti incassati."});
@@ -510,7 +515,9 @@ function renderPersone(){
       h("label",{class:"f"},"€",moneyInput(p.importo,v=>p.importo=v)),
       h("button",{class:"icon-btn","aria-label":"Togli",text:"×",onclick:()=>{S.persone.splice(i,1);renderLists();changed();}}),
       h("div",{class:"sub"},
-        seg([["cassa","Contanti dalla cassa"],["da_pagare","Da pagare"],["altro","Pagato in altro modo"]],p.pagato,v=>p.pagato=v),
+        seg([["cassa","Tutto dalla cassa"],["parte","In parte"],["da_pagare","Niente stasera"],["altro","Pagato in altro modo"]],p.pagato,v=>p.pagato=v),
+        p.pagato==="parte"? h("label",{class:"f",style:"width:auto;flex:1;min-width:150px"},"Gli do stasera (€, contanti)",moneyInput(p.pagatoEuro,v=>p.pagatoEuro=v)):null,
+        (p.pagato==="parte"||p.pagato==="da_pagare")? h("p",{class:"hint",style:"width:100%",id:"pers-rest-"+i}):null,
         p.ruolo==="staff"? seg([["intero","Turno intero"],["mezzo","Mezzo turno"]],p.turno||"intero",v=>p.turno=v):null)));
   });
 }
@@ -554,6 +561,7 @@ function renderSummary(){
   $("sum-pos").textContent=fmt(c.pos); $("sum-cash").textContent=fmt(c.cash); $("sum-persone").textContent=fmt(c.costoPers);
   $("sum-spese").textContent=fmt(c.speseTot); $("sum-mov").textContent=(c.movNetto>0?"+":"")+fmt(c.movNetto);
   S.pos.forEach((p,i)=>{ const e=$("postot-"+i); if(e) e.textContent=fmt(posTot(p)); });
+  S.persone.forEach((p,i)=>{ const e=$("pers-rest-"+i); if(e){ const r=residuoPers(p); e.textContent= r>0.004 ? "Restano "+fmt(r)+" € a debito verso "+(String(p.nome).trim()||"questa persona")+": li trovi nei debiti verso lo staff delle prossime sere." : ""; } });
   (S.prestiti||[]).forEach((x,i)=>{ const e=$("prest-rest-"+i); if(e) e.textContent="Restano "+fmt(r2(num(x.importo)-prestitoRipreso(x)))+" € da restituire a "+(String(x.nome).trim()||"questa persona")+": li trovi nei debiti verso lo staff delle prossime sere."; });
   const cv=c.contatoSet?fmt(c.cash):""; $("f-cash").value=cv; $("f-cash2").value=cv; $("f-var").value=c.variazione==null?"":(c.variazione>=0?"+":"−")+fmt(Math.abs(c.variazione));
   $("f-giorno").value=dayName(S.data);
@@ -562,7 +570,7 @@ function renderSummary(){
   row("POS",fmt(c.pos)); row("Contanti",fmt(c.cash)); row("Incasso serata",fmt(c.incasso)+" €",true);
   if(c.libri) row("di cui libri conto terzi","−"+fmt(c.libri));
   kv.append(h("hr"));
-  row("Staff, DJ, artisti",fmt(c.costoPers)); row("di cui pagati in contanti dalla cassa",fmt(c.pagatiCassa)); row("di cui da pagare",fmt(c.daPagare));
+  row("Staff, DJ, artisti",fmt(c.costoPers)); row("di cui pagati in contanti dalla cassa",fmt(c.pagatiCassa)); row("di cui restano a debito",fmt(c.daPagare));
   row("Spese",fmt(c.speseTot)); if(c.speseCassa) row("di cui in contanti dalla cassa",fmt(c.speseCassa)); if(c.speseCarta) row("di cui con carta Baronato",fmt(c.speseCarta)); if(c.speseAnticipate) row("di cui anticipate da qualcuno",fmt(c.speseAnticipate));
   kv.append(h("hr"));
   if(c.debitiPagatiCassa||c.debitiPagatiAltro) row("Debiti saldati stasera",fmt(r2(c.debitiPagatiCassa+c.debitiPagatiAltro)));
@@ -615,7 +623,7 @@ function serialize(c,al){
     nopos:S.nopos,
     pos:S.nopos?[]:S.pos.map(p=>({circuiti:p.circuiti.map(x=>({nome:x.nome,importo:r2(num(x.importo))})),totale:posTot(p),totaleStampato:String(p.totaleStampato).trim()===""?null:r2(num(p.totaleStampato)),dataScontrino:p.dataScontrino||null,ora:p.ora||null,tml:p.tml||null,fotoId:p.fotoId||null,lettura:p.lettura?p.lettura.stato:null})),
     cash:r2(c.cash), libriPos:r2(c.libri), tessereN:Math.round(num(S.tessereN)), tessereEuro:r2(num(S.tessereE)),
-    persone:S.persone.map(p=>({nome:String(p.nome).trim(),ruolo:p.ruolo,importo:r2(num(p.importo)),pagato:p.pagato,turno:p.ruolo==="staff"?(p.turno||"intero"):null})),
+    persone:S.persone.map(p=>({nome:String(p.nome).trim(),ruolo:p.ruolo,importo:r2(num(p.importo)),pagato:p.pagato,pagatoEuro:p.pagato==="parte"?r2(pagatoOraPers(p)):null,turno:p.ruolo==="staff"?(p.turno||"intero"):null})),
     spese:S.spese.map(s=>({descrizione:String(s.descrizione).trim(),importo:r2(num(s.importo)),pagatoDa:metodoSpesa(s),chi:metodoSpesa(s)==="anticipo"?String(s.chi||"").trim():null})),
     movimenti:S.movimenti.map(m=>({descrizione:String(m.descrizione).trim(),importo:r2(num(m.importo)),verso:m.verso})),
     prestiti:(S.prestiti||[]).filter(x=>String(x.nome).trim()||num(x.importo)).map(x=>({nome:String(x.nome).trim(),importo:r2(num(x.importo)),ripreso:x.ripreso,ripresoEuro:r2(prestitoRipreso(x))})),
@@ -655,7 +663,7 @@ function fromDoc(d){
   s.pos=(d.pos&&d.pos.length?d.pos:[{}]).map(p=>Object.assign(newPos(),{circuiti:(p.circuiti&&p.circuiti.length?p.circuiti:[{nome:"POS",importo:p.totale}]).map(x=>({nome:x.nome,importo:t(x.importo)})),totaleStampato:t(p.totaleStampato),dataScontrino:p.dataScontrino||"",ora:p.ora||"",tml:p.tml||"",fotoId:p.fotoId||null}));
   if(d.fonte==="storico" && d.posTotale!=null && !(d.pos&&d.pos.length)) s.pos=[Object.assign(newPos(),{circuiti:[{nome:"POS",importo:t(d.posTotale)}],totaleStampato:t(d.posScontrino)})];
   s.cash=d.cash==null?"":String(d.cash).replace(".",","); s.libri=t(d.libriPos); s.tessereN=t(d.tessereN); s.tessereE=t(d.tessereEuro);
-  s.persone=(d.persone||[]).map(p=>({nome:p.nome||"",ruolo:p.ruolo||"staff",importo:p.importo==null?"":String(p.importo).replace(".",","),pagato:p.pagato||"cassa",turno:p.turno||"intero"}));
+  s.persone=(d.persone||[]).map(p=>({nome:p.nome||"",ruolo:p.ruolo||"staff",importo:p.importo==null?"":String(p.importo).replace(".",","),pagato:p.pagato||"cassa",pagatoEuro:p.pagatoEuro==null?"":String(p.pagatoEuro).replace(".",","),turno:p.turno||"intero"}));
   s.spese=(d.spese||[]).map(x=>({descrizione:x.descrizione||"",importo:t(x.importo),pagatoDa:metodoSpesa(x)||"cassa",chi:metodoSpesa(x)==="anticipo"?(x.chi||""):""}));
   s.movimenti=(d.movimenti||[]).map(x=>({descrizione:x.descrizione||"",importo:t(x.importo),verso:x.verso||"uscita"}));
   s.prestiti=(d.prestiti||[]).map(x=>({nome:x.nome||"",importo:t(x.importo),ripreso:x.ripreso||"tutto",importoRipreso:x.ripreso==="parte"?t(x.ripresoEuro):""}));
@@ -704,7 +712,7 @@ function csvCell(v){ if(v==null) return ""; const s=typeof v==="number"? String(
 async function exportCsv(){
   const cols=["data","giorno","fonte","pos","cash","incasso","libri_pos","tessere_n","tessere_euro","staff","costo_personale","pagati_cassa","da_pagare","spese","spese_anticipate","fondo_trovato","contato","fondo_lasciato","differenza_cassa","avvisi","note"];
   const rows=[...archive.values()].sort((a,b)=>a.data.localeCompare(b.data)).map(d=>{ const k=d.calcoli||{};
-    return [d.data,d.giorno,d.fonte,k.pos??d.posTotale,d.cash,incassoOf(d),d.libriPos,d.tessereN,d.tessereEuro,(d.persone||[]).map(p=>p.nome+" "+p.importo+(p.pagato==="da_pagare"?" (da pagare)":"")).join(", "),
+    return [d.data,d.giorno,d.fonte,k.pos??d.posTotale,d.cash,incassoOf(d),d.libriPos,d.tessereN,d.tessereEuro,(d.persone||[]).map(p=>p.nome+" "+p.importo+(p.pagato==="da_pagare"?" (da pagare)":p.pagato==="parte"?" (pagati "+p.pagatoEuro+")":"")).join(", "),
       k.costoPersonale,k.pagatiCassa,k.daPagare,k.speseTot,k.speseAnticipate,d.fondoTrovato,d.contato,d.fondoLasciato,k.differenzaCassa,(d.avvisi||[]).map(a=>a.testo).join(" | "),d.note].map(csvCell).join(";"); });
   const data="﻿"+cols.join(";")+"\n"+rows.join("\n");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([data],{type:"text/csv"})); a.download="chiusure_baronato.csv"; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);

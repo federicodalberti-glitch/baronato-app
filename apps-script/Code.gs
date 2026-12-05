@@ -12,7 +12,7 @@
  *  - Sessioni:   token di accesso (si rinnovano a ogni login)
  */
 
-var VERSION = '1.2.0';
+var VERSION = '1.3.0';
 var TOKEN_DAYS = 120;
 var STAFF_ARCHIVE_DAYS = 45;   // lo staff vede solo le ultime serate; gli admin vedono tutto
 
@@ -144,7 +144,7 @@ function saveChiusura_(s, doc, foto) {
 }
 function chRow_(d) {
   var k = d.calcoli || {};
-  var staff = (d.persone || []).map(function (p) { return p.nome + ' ' + p.importo + (p.ruolo !== 'staff' ? ' (' + p.ruolo + ')' : '') + (p.pagato === 'da_pagare' ? ' da pagare' : ''); }).join(', ');
+  var staff = (d.persone || []).map(function (p) { return p.nome + ' ' + p.importo + (p.ruolo !== 'staff' ? ' (' + p.ruolo + ')' : '') + (p.pagato === 'da_pagare' ? ' da pagare' : p.pagato === 'parte' ? ' (pagati ' + p.pagatoEuro + ')' : ''); }).join(', ');
   return [d.data, d.giorno, d.fonte || 'app', k.pos, d.cash, k.incasso, d.tessereN, d.tessereEuro, d.libriPos, staff,
     k.costoPersonale, k.pagatiCassa, k.daPagare, k.speseTot, k.speseAnticipate, d.fondoTrovato, d.contato, d.fondoLasciato,
     d.busta, k.differenzaCassa, (d.avvisi || []).map(function (a) { return a.testo; }).join(' | '), d.note || '',
@@ -166,7 +166,7 @@ function debiti_() {
   vals.forEach(function (r) {
     var d = parse_(r[0]); if (!d || d.fonte === 'storico') return;
     out.push({ data: d.data, fonte: d.fonte,
-      persone: (d.persone || []).filter(function (p) { return p.pagato === 'da_pagare'; }).map(function (p) { return { nome: p.nome, pagato: p.pagato, importo: p.importo }; }),
+      persone: (d.persone || []).filter(function (p) { return p.pagato === 'da_pagare' || p.pagato === 'parte'; }).map(function (p) { return { nome: p.nome, pagato: p.pagato, importo: p.importo, pagatoEuro: p.pagatoEuro }; }),
       spese: (d.spese || []).filter(function (x) { return x.pagatoDa === 'anticipo'; }).map(function (x) { return { chi: x.chi, pagatoDa: x.pagatoDa, importo: x.importo }; }),
       prestiti: d.prestiti || [], pagamentiDebiti: d.pagamentiDebiti || [] });
   });
