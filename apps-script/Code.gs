@@ -12,7 +12,7 @@
  *  - Sessioni:   token di accesso (si rinnovano a ogni login)
  */
 
-var VERSION = '1.4.0';
+var VERSION = '1.4.1';
 var TOKEN_DAYS = 120;
 var STAFF_ARCHIVE_DAYS = 45;   // lo staff vede solo le ultime serate; gli admin vedono tutto
 
@@ -187,11 +187,14 @@ function staffList_(docs) {
   docs.slice().sort(function (a, b) { return a.data < b.data ? 1 : -1; }).forEach(function (d) {
     (d.persone || []).forEach(function (p) {
       if (p.ruolo !== 'staff' || !p.nome) return; var k = String(p.nome).trim().toLowerCase();
-      if (!m[k]) m[k] = { nome: String(p.nome).trim(), n: 0, compenso: null, turno: p.turno || 'intero' };
+      if (!m[k]) m[k] = { nome: String(p.nome).trim(), n: 0, compenso: null, imp: [], turno: p.turno || 'intero' };
       if (d.data >= lim) m[k].n++;
-      if (m[k].compenso == null && Number(p.importo) > 0) m[k].compenso = Number(p.importo);
+      if (Number(p.importo) > 0) m[k].imp.push(Number(p.importo));
     });
   });
+  // compenso proposto: il più frequente nelle ultime 6 serate (a parità, il più recente)
+  Object.keys(m).forEach(function (k) { var v = m[k].imp.slice(0, 6), c = {}, best = v.length ? v[0] : null;
+    v.forEach(function (x) { c[x] = (c[x] || 0) + 1; }); v.forEach(function (x) { if (c[x] > c[best]) best = x; }); m[k].compenso = best; delete m[k].imp; });
   var u = sheet_('Utenti'); if (u && u.getLastRow() > 1) {
     var nomi = u.getRange(2, 1, u.getLastRow() - 1, 1).getValues(), att = u.getRange(2, 4, u.getLastRow() - 1, 1).getValues();
     nomi.forEach(function (r, i) { var n = String(r[0]).trim(); if (!n || String(att[i][0]).trim().toUpperCase() === 'NO') return;

@@ -581,12 +581,15 @@ function staffCandidates(){
   const m=new Map();
   [...archive.values()].filter(d=>d && d.data<S.data).sort((a,b)=>b.data.localeCompare(a.data)).forEach(d=>{
     (d.persone||[]).forEach(p=>{ if(p.ruolo!=="staff"||!String(p.nome||"").trim()) return; const k=nk(p.nome);
-      const r=m.get(k); if(!r) m.set(k,{nome:String(p.nome).trim(),compenso:num(p.importo)>0?num(p.importo):null,turno:p.turno||"intero",n:1}); else { r.n++; if(r.compenso==null && num(p.importo)>0) r.compenso=num(p.importo); } }); });
+      const r=m.get(k); if(!r) m.set(k,{nome:String(p.nome).trim(),compenso:null,imp:num(p.importo)>0?[num(p.importo)]:[],turno:p.turno||"intero",n:1}); else { r.n++; if(num(p.importo)>0) r.imp.push(num(p.importo)); } }); });
+  // compenso proposto: il più frequente nelle ultime 6 serate (a parità, il più recente), così una sera pagata meno non cambia la proposta
+  m.forEach(r=>{ r.compenso=compensoTipico(r.imp); });
   (STAFF_SERVER||[]).forEach(x=>{ if(!x||!x.nome) return; const k=nk(x.nome), r=m.get(k);
     if(!r) m.set(k,{nome:String(x.nome).trim(),compenso:x.compenso>0?x.compenso:null,turno:x.turno||"intero",n:x.n||0});
     else { r.n=Math.max(r.n,x.n||0); if(r.compenso==null && x.compenso>0) r.compenso=x.compenso; } });
   return [...m.values()].sort((a,b)=>b.n-a.n||a.nome.localeCompare(b.nome,"it")).slice(0,14);
 }
+function compensoTipico(l){ const v=(l||[]).slice(0,6); if(!v.length) return null; const c=new Map(); v.forEach(x=>c.set(x,(c.get(x)||0)+1)); let best=v[0]; v.forEach(x=>{ if(c.get(x)>c.get(best)) best=x; }); return best; }
 function knownName(v){ const k=nk(v); if(!k) return null; const all=[...staffCandidates().map(x=>x.nome),...nameList()]; return all.find(n=>nk(n)===k)||null; }
 function renderStaffChips(){
   const box=$("staff-chips"); if(!box) return;
